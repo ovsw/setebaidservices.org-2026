@@ -18,6 +18,7 @@ import {
   Stethoscope,
   SlidersHorizontal,
   FilePenLine,
+  Newspaper,
 } from "lucide-react";
 import type { StructureResolver } from "sanity/structure";
 
@@ -56,6 +57,15 @@ export const structure: StructureResolver = (S, context) =>
           S.documentTypeList("page")
             .title("Pages")
             .defaultOrdering([{ field: "title", direction: "asc" }])
+        ),
+      S.listItem()
+        .title("Newsletters")
+        .icon(Newspaper)
+        .schemaType("newsletter")
+        .child(
+          S.documentTypeList("newsletter")
+            .title("Newsletters")
+            .defaultOrdering([{ field: "issueDate", direction: "desc" }])
         ),
       S.listItem()
         .title("Blog")

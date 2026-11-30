@@ -287,7 +287,7 @@ async function requestValidationData(context: ValidationContext) {
       },
       "clinicCodes": *[_type == "clinic" && defined(code.current)].code.current,
       "liveRoutes": *[
-        _type in ["page", "post", "category", "homePage", "blogIndex"] &&
+        _type in ["page", "post", "newsletter", "category", "homePage", "blogIndex"] &&
         !(_id in path("drafts.**")) &&
         !(_id in path("versions.**")) &&
         (_type in ["homePage", "blogIndex"] || defined(slug.current))

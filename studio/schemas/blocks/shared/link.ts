@@ -16,7 +16,7 @@ export default defineType({
       name: "internalLink",
       type: "reference",
       title: "Internal Link",
-      to: [{ type: "homePage" }, { type: "page" }, { type: "post" }],
+      to: [{ type: "homePage" }, { type: "page" }, { type: "post" }, { type: "newsletter" }],
       hidden: ({ parent }) => parent?.isExternal,
       validation: (rule) =>
         hiddenLinkTargetWarning(

@@ -1,6 +1,7 @@
 import {
   BLOG_INDEX_QUERY_RESULT,
   HOME_PAGE_QUERY_RESULT,
+  NEWSLETTER_QUERY_RESULT,
   PAGE_QUERY_RESULT,
   POST_QUERY_RESULT,
   SEO_SETTINGS_QUERY_RESULT,
@@ -159,7 +160,11 @@ export function generatePageMetadata({
   path,
   settings,
 }: {
-  page: HOME_PAGE_QUERY_RESULT | PAGE_QUERY_RESULT | POST_QUERY_RESULT;
+  page:
+    | HOME_PAGE_QUERY_RESULT
+    | NEWSLETTER_QUERY_RESULT
+    | PAGE_QUERY_RESULT
+    | POST_QUERY_RESULT;
   path: string;
   settings?: SEO_SETTINGS_QUERY_RESULT;
 }) {
@@ -187,7 +192,7 @@ export function generatePageMetadata({
   const rawPageTitle =
     isHomepage
       ? page.title || seoTitle.pageTitle
-      : page?._type === "page"
+      : page?._type === "page" || page?._type === "newsletter"
         ? page.title || page.meta?.title
         : undefined;
   const pageTitle = rawPageTitle
@@ -197,7 +202,9 @@ export function generatePageMetadata({
   const pageTarget: PageOgImageTarget | null =
     page?._type === "homePage"
       ? { kind: "home" }
-      : page?._type === "page" && path !== "/" && isValidOgSlug(pageSlug)
+      : (page?._type === "page" || page?._type === "newsletter") &&
+          path !== "/" &&
+          isValidOgSlug(pageSlug)
         ? { kind: "page", slug: pageSlug }
         : null;
   const pageImage =

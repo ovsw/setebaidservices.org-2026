@@ -13,8 +13,12 @@ export const HOME_PAGE_OG_IMAGE_QUERY = defineQuery(`
   }
 `);
 
+// A newsletter issue's card is a page card at newsletter/<slug>.
 export const PAGE_OG_IMAGE_QUERY = defineQuery(`
-  *[_type == "page" && ${ROOT_SLUG_FILTER}][0]{
+  *[
+    (_type == "page" && ${ROOT_SLUG_FILTER}) ||
+    (_type == "newsletter" && "newsletter/" + slug.current == $slug)
+  ][0]{
     "title": coalesce(title, meta.title),
     ${pageSharingPhotoQuery}
   }

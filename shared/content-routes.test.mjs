@@ -5,6 +5,7 @@ import {
   categoryPath,
   isApplicationPath,
   isReservedPagePath,
+  newsletterPath,
   normalizePublicPath,
   pagePath,
   postPath,
@@ -18,6 +19,8 @@ test("resolves every routed document type without an ending slash", () => {
   );
   assert.equal(postPath("/first-post/"), "/stories/first-post");
   assert.equal(categoryPath("/news/"), "/stories/category/news");
+  assert.equal(newsletterPath("/fall-2026/"), "/newsletter/fall-2026");
+  assert.equal(newsletterPath("fall/2026"), null);
 });
 
 test("rejects missing and malformed routed slugs", () => {
@@ -61,4 +64,10 @@ test("recognizes application-owned routes", () => {
 test("reserves the blog namespace from editor-created pages", () => {
   assert.equal(isReservedPagePath("/stories/first-post"), true);
   assert.equal(isReservedPagePath("/staff/available-positions"), false);
+});
+
+test("reserves newsletter issues, not the newsletter landing page", () => {
+  assert.equal(isReservedPagePath("/newsletter/fall-2026"), true);
+  assert.equal(isReservedPagePath("/newsletter"), false);
+  assert.equal(isReservedPagePath("/donate/newsletter"), false);
 });

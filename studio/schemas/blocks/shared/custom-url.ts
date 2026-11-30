@@ -58,6 +58,7 @@ export default defineType({
         { type: "blogIndex" },
         { type: "page" },
         { type: "post" },
+        { type: "newsletter" },
       ],
       hidden: ({ parent }) => parent?.type !== "internal",
       validation: (rule) => [

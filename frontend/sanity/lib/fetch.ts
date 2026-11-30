@@ -1,6 +1,10 @@
 import { type QueryParams } from "next-sanity";
 import { sanityFetch, type DynamicFetchOptions } from "@/sanity/lib/live";
 import { PAGE_QUERY, PAGES_SLUGS_QUERY } from "@/sanity/queries/page";
+import {
+  NEWSLETTER_QUERY,
+  NEWSLETTERS_SLUGS_QUERY,
+} from "@/sanity/queries/newsletter";
 import { NAVIGATION_QUERY } from "@/sanity/queries/navigation";
 import { SETTINGS_QUERY } from "@/sanity/queries/settings";
 import { BLOG_POST_SETTINGS_QUERY } from "@/sanity/queries/blog-post-settings";
@@ -19,6 +23,7 @@ import type {
   CLINIC_PAGE_QUERY_RESULT,
   FOOTER_QUERY_RESULT,
   HOME_PAGE_QUERY_RESULT,
+  NEWSLETTER_QUERY_RESULT,
   NAVIGATION_QUERY_RESULT,
   PAGE_QUERY_RESULT,
   POSTS_QUERY_RESULT,
@@ -59,6 +64,14 @@ export function fetchSanityPageBySlug({
   stega,
 }: { slug: string } & DynamicFetchOptions): Promise<PAGE_QUERY_RESULT> {
   return fetchCached({ query: PAGE_QUERY, params: { slug }, perspective, stega });
+}
+
+export function fetchNewsletterBySlug({
+  slug,
+  perspective,
+  stega,
+}: { slug: string } & DynamicFetchOptions): Promise<NEWSLETTER_QUERY_RESULT> {
+  return fetchCached({ query: NEWSLETTER_QUERY, params: { slug }, perspective, stega });
 }
 
 /**
@@ -219,4 +232,4 @@ export async function getCurrentYear(): Promise<number> {
   return new Date().getFullYear();
 }
 
-export { PAGES_SLUGS_QUERY, POSTS_SLUGS_QUERY };
+export { NEWSLETTERS_SLUGS_QUERY, PAGES_SLUGS_QUERY, POSTS_SLUGS_QUERY };

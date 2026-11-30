@@ -1,5 +1,6 @@
 import {
   categoryPath,
+  newsletterPath,
   pagePath,
   postPath,
   routedDocumentPath,
@@ -10,6 +11,7 @@ import { clinicCodeError, clinicPath } from "../../shared/clinics.ts";
 const PRESENTATION_DOCUMENT_TYPES = new Set([
   "page",
   "post",
+  "newsletter",
   "category",
   "blogIndex",
   "homePage",
@@ -68,6 +70,7 @@ export function getPresentationPath(
   if (!isPresentationDocumentType(documentType) || !slug?.trim()) return null;
   if (documentType === "page") return pagePath(slug);
   if (documentType === "post") return postPath(slug);
+  if (documentType === "newsletter") return newsletterPath(slug);
   if (documentType === "category") return routedDocumentPath("category", slug);
   return null;
 }

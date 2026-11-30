@@ -5,13 +5,21 @@ import { getDynamicFetchOptions, sanityFetchMetadata } from "@/sanity/lib/live";
 import { publishedPostFilter } from "@/sanity/queries/blog-post-listing";
 import { PUBLIC_VISIBILITY_FILTER } from "../../shared/public-visibility";
 
-const VIEWABLE_TYPES = ["homePage", "page", "post", "blogIndex", "category"] as const;
+const VIEWABLE_TYPES = [
+  "homePage",
+  "page",
+  "post",
+  "newsletter",
+  "blogIndex",
+  "category",
+] as const;
 
 const urlQuery = `
   'url': select(
     _id == "homePage" && _type == "homePage" => $baseUrl + "/",
     _id == "blogIndex" => $baseUrl + "/stories",
     _type == "post" => $baseUrl + "/stories/" + array::join(string::split(slug.current, "/")[@ != ""], "/"),
+    _type == "newsletter" => $baseUrl + "/newsletter/" + array::join(string::split(slug.current, "/")[@ != ""], "/"),
     _type == "category" => $baseUrl + "/stories/category/" + array::join(string::split(slug.current, "/")[@ != ""], "/"),
     $baseUrl + "/" + array::join(string::split(slug.current, "/")[@ != ""], "/")
   )

@@ -9,6 +9,7 @@ const documentSources = {
   post: "post.ts",
   category: "category.ts",
   blogIndex: "blog-index.ts",
+  newsletter: "newsletter.ts",
 };
 
 function readDocument(file) {
@@ -25,7 +26,7 @@ test("the Hidden field starts ticked and lives in the Settings group", () => {
   assert.match(hiddenField.description, /Presentation still shows it/);
 });
 
-test("page, post, category and the blog index carry the Hidden field", () => {
+test("page, post, category, the blog index and newsletters carry the Hidden field", () => {
   assert.deepEqual([...hideableDocumentTypes], Object.keys(documentSources));
   for (const [type, file] of Object.entries(documentSources)) {
     const source = readDocument(file);

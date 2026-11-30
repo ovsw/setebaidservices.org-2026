@@ -6,6 +6,10 @@ import {
   buttonVariantAt,
   type PageButtonContext,
 } from "@/components/blocks/section-parts";
+import {
+  NewsletterPdfButton,
+  type NewsletterPdf,
+} from "@/components/newsletter-pdf";
 import { Button } from "@/components/ui/button";
 import { givingLink } from "@/lib/giving";
 import { getSafeLinkHref } from "@/lib/safe-href";
@@ -21,6 +25,8 @@ type InnerHeroBlock = Extract<PageBlock, { _type: "innerHero" }>;
 type InnerHeroProps = InnerHeroBlock &
   PageButtonContext & {
     dataAttribute?: (path: string) => string | undefined;
+    /** A newsletter issue's PDF, offered after the hero's own buttons. */
+    newsletterPdf?: NewsletterPdf;
   };
 
 /*
@@ -56,6 +62,7 @@ export default function InnerHero({
   facts,
   giving,
   image,
+  newsletterPdf,
   title,
 }: InnerHeroProps) {
   if (!title?.length) return null;
@@ -157,7 +164,7 @@ export default function InnerHero({
             </p>
           ) : null}
 
-          {ctaButtons.length ? (
+          {ctaButtons.length || newsletterPdf ? (
             <div
               className="mt-8 flex flex-wrap animate-hero-rise gap-3 [animation-delay:260ms] motion-reduce:animate-none sm:gap-4"
               data-sanity={dataAttribute?.("buttons")}
@@ -193,6 +200,13 @@ export default function InnerHero({
                   </Button>
                 );
               })}
+              {newsletterPdf ? (
+                <NewsletterPdfButton
+                  onDark
+                  pdf={newsletterPdf}
+                  variant={ctaButtons.length ? "outline" : "primary"}
+                />
+              ) : null}
             </div>
           ) : null}
         </div>

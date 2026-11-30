@@ -48,6 +48,7 @@ import { dataset, projectId } from "@/sanity/lib/env";
 import type { BlogListing } from "@/lib/blog-index";
 import type { PageButtonContext } from "@/components/blocks/section-parts";
 import type { ClinicNote } from "@/components/clinic-welcome";
+import type { NewsletterPdf } from "@/components/newsletter-pdf";
 
 type BlockEditingProps = {
   dataAttribute?: (path: string) => string | undefined;
@@ -68,6 +69,7 @@ type BlockPageContextProps = PageButtonContext;
 type BlockPageDataProps = {
   blogListing?: BlogListing;
   clinicNote?: ClinicNote;
+  newsletterPdf?: NewsletterPdf;
 };
 
 const serverFieldEditingBlockTypes = new Set<Block["_type"]>([
@@ -160,6 +162,7 @@ export default function Blocks({
   documentId,
   documentType = "page",
   giving = false,
+  newsletterPdf,
   stega,
 }: {
   blocks: Block[];
@@ -168,9 +171,11 @@ export default function Blocks({
   /** A clinic's own page: its name and message, shown in the opening hero. */
   clinicNote?: ClinicNote;
   documentId: string;
-  documentType?: "blogIndex" | "blogPostSettings" | "homePage" | "page";
+  documentType?: "blogIndex" | "blogPostSettings" | "homePage" | "newsletter" | "page";
   /** A giving page, under /donate. */
   giving?: boolean;
+  /** A newsletter issue's PDF, offered in its opening Inner Hero. */
+  newsletterPdf?: NewsletterPdf;
   perspective: LivePerspective;
   stega: boolean;
 }) {
@@ -263,7 +268,9 @@ export default function Blocks({
             ? { blogListing }
             : block._type === "homeHero" && index === 0 && clinicNote
               ? { clinicNote }
-              : {};
+              : block._type === "innerHero" && index === 0 && newsletterPdf
+                ? { newsletterPdf }
+                : {};
 
         return (
           // Presentation's overlay sets `cursor: move` on a section it can
