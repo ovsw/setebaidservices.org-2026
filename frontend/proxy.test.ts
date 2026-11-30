@@ -360,13 +360,49 @@ describe("unknown /go addresses", () => {
 
   test("leaves draft-only /go pages to the page renderer in draft mode", async () => {
     vi.stubEnv("__NEXT_PREVIEW_MODE_ID", "preview-id");
+    fetchMock.mockResolvedValueOnce({ page: true, clinic: null });
 
     const response = await requestGo("/go/new-card", {
       headers: { cookie: "__prerender_bypass=preview-id" },
     });
 
     expect(response.status).toBe(200);
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(response.headers.get("location")).toBeNull();
+    expect(fetchMock).toHaveBeenCalledWith(
+      GO_ADDRESS_QUERY,
+      { slug: "go/new-card", code: "new-card" },
+      expect.objectContaining({ perspective: "drafts", useCdn: false, stega: false }),
+    );
+  });
+
+  test("leaves an unknown address to the page renderer in draft mode, untagged", async () => {
+    vi.stubEnv("__NEXT_PREVIEW_MODE_ID", "preview-id");
+    fetchMock.mockResolvedValueOnce({ page: false, clinic: null });
+
+    const response = await requestGo("/go/spring-fair", {
+      headers: { cookie: "__prerender_bypass=preview-id" },
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("location")).toBeNull();
+  });
+
+  test("does not treat a wrong draft-mode cookie as draft mode", async () => {
+    vi.stubEnv("__NEXT_PREVIEW_MODE_ID", "preview-id");
+    fetchMock.mockResolvedValueOnce({ page: false, clinic: null });
+
+    const response = await requestGo("/go/spring-fair", {
+      headers: { cookie: "__prerender_bypass=guess" },
+    });
+
+    expect(fetchMock).toHaveBeenCalledWith(GO_ADDRESS_QUERY, {
+      slug: "go/spring-fair",
+      code: "spring-fair",
+    });
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toBe(
+      "https://www.example.com/ask-about-camp?utm_source=spring-fair&utm_medium=qr-card",
+    );
   });
 
   test("fails open when Sanity cannot answer", async () => {
@@ -474,5 +510,102 @@ describe("clinic /go addresses", () => {
 
     expect(response.status).toBe(404);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("clinic /go addresses in draft mode (Presentation)", () => {
+  beforeEach(() => {
+    fetchMock.mockReset();
+    vi.resetModules();
+    vi.stubEnv("__NEXT_PREVIEW_MODE_ID", "preview-id");
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  async function preview(path: string) {
+    const { proxy: freshProxy } = await import("@/proxy");
+    return freshProxy(
+      new NextRequest(`https://www.example.com${path}`, {
+        headers: { cookie: "__prerender_bypass=preview-id" },
+      }),
+    );
+  }
+
+  test("reads the clinic and Clinic settings with drafts", async () => {
+    vi.stubEnv("SANITY_API_READ_TOKEN", "read-token");
+    fetchMock.mockResolvedValueOnce({ page: false, clinic: { hasOwnPage: true } });
+
+    await preview("/go/example-clinic");
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      GO_ADDRESS_QUERY,
+      { slug: "go/example-clinic", code: "example-clinic" },
+      { perspective: "drafts", useCdn: false, stega: false, token: "read-token" },
+    );
+  });
+
+  test("shows a clinic's own page at its address straight away, untagged", async () => {
+    fetchMock.mockResolvedValueOnce({ page: false, clinic: { hasOwnPage: true } });
+
+    const response = await preview("/go/example-clinic");
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("location")).toBeNull();
+    expect(response.headers.get("x-middleware-rewrite")).toBe(
+      "https://www.example.com/clinic-page/example-clinic",
+    );
+  });
+
+  test("sends a clinic without its own page to the general page, untagged", async () => {
+    fetchMock.mockResolvedValueOnce({
+      page: false,
+      clinic: { hasOwnPage: false },
+      generalPageSlug: "go/clinics",
+    });
+
+    const response = await preview("/go/example-clinic");
+
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toBe("https://www.example.com/go/clinics");
+  });
+
+  test("falls back to /go/doctor without Clinic settings", async () => {
+    fetchMock.mockResolvedValueOnce({
+      page: false,
+      clinic: { hasOwnPage: false },
+      generalPageSlug: null,
+    });
+
+    const response = await preview("/go/example-clinic");
+
+    expect(response.headers.get("location")).toBe("https://www.example.com/go/doctor");
+  });
+
+  test("a page at the same address still wins over a clinic", async () => {
+    fetchMock.mockResolvedValueOnce({ page: true, clinic: { hasOwnPage: true } });
+
+    const response = await preview("/go/doctor");
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("location")).toBeNull();
+    expect(response.headers.get("x-middleware-rewrite")).toBeNull();
+  });
+
+  test("still answers 404 for the clinic page route opened directly", async () => {
+    const response = await preview("/clinic-page/example-clinic");
+
+    expect(response.status).toBe(404);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  test("fails open when Sanity cannot answer", async () => {
+    fetchMock.mockRejectedValueOnce(new Error("Sanity unavailable"));
+
+    const response = await preview("/go/example-clinic");
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("location")).toBeNull();
   });
 });

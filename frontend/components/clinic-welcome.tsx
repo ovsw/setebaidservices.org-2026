@@ -1,4 +1,5 @@
 import { PortableText, type PortableTextComponents, type PortableTextProps } from "@portabletext/react";
+import { stegaClean } from "next-sanity";
 
 import { createCustomLinkMarkRenderer } from "@/components/portable-text/custom-link-mark";
 import { simpleRichTextComponents } from "@/components/simple-rich-text";
@@ -40,7 +41,8 @@ export function ClinicWelcome({
 }) {
   const blocks = Array.isArray(message) ? message : [];
   return (
-    <section aria-label={`A message from ${name}`} className="field-sand py-10 md:py-14">
+    // In Presentation the name carries stega; the label gets the plain name.
+    <section aria-label={`A message from ${stegaClean(name)}`} className="field-sand py-10 md:py-14">
       <div className="container-content">
         <div className="mx-auto max-w-[70ch]">
           <p className="text-eyebrow">From your care team at</p>

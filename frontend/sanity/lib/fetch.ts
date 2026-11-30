@@ -62,16 +62,15 @@ export function fetchSanityPageBySlug({
 }
 
 /**
- * A published clinic with its own page, and the slug of the general page for
- * clinics from the published Clinic settings; drafts never show on its address.
+ * A clinic with its own page, and the slug of the general page for clinics
+ * from Clinic settings. Visitors get the published ones, so drafts never show
+ * on a clinic's address; draft mode (Presentation) passes its own perspective.
  */
-export function fetchClinicPage(code: string): Promise<CLINIC_PAGE_QUERY_RESULT> {
-  return fetchCached({
-    query: CLINIC_PAGE_QUERY,
-    params: { code },
-    perspective: "published",
-    stega: false,
-  });
+export function fetchClinicPage(
+  code: string,
+  { perspective, stega }: DynamicFetchOptions = { perspective: "published", stega: false },
+): Promise<CLINIC_PAGE_QUERY_RESULT> {
+  return fetchCached({ query: CLINIC_PAGE_QUERY, params: { code }, perspective, stega });
 }
 
 export function fetchHomePage({

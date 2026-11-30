@@ -3,7 +3,11 @@ import {
   isBlogPageOutOfRange,
   parseBlogPageSegment,
 } from "@/lib/blog-index";
-import { CLINIC_PAGE_ROUTE, routeClinicAddress } from "@/lib/clinic-address";
+import {
+  CLINIC_PAGE_ROUTE,
+  routeClinicAddress,
+  routeClinicPreview,
+} from "@/lib/clinic-address";
 import { QR_MEDIUM } from "@/lib/redirects.mjs";
 import { isPageSlug } from "@/lib/routes";
 import { client } from "@/sanity/lib/client";
@@ -116,44 +120,67 @@ function hasValidatedDraftMode(request: NextRequest) {
 }
 
 /**
+ * In draft mode the /go/ lookup sees drafts, as Presentation does: a draft
+ * page, an unpublished clinic and unpublished Clinic settings all count.
+ */
+function draftLookupOptions() {
+  return {
+    perspective: "drafts" as const,
+    useCdn: false,
+    stega: false,
+    token: process.env.SANITY_API_READ_TOKEN,
+  };
+}
+
+/**
  * A /go/ address is a published page, or a published clinic (see
  * lib/clinic-address.ts). Any other /go/ address still reaches the family: it
  * lands on Ask about camp, tagged with its code. QR redirects run before the
  * proxy, so they never get here. Clinics, and the general page for clinics
  * from Clinic settings, are looked up in the same request each time, so a
  * newly published clinic or setting works without a new build.
+ *
+ * In draft mode (Studio Presentation) the lookup reads drafts, a clinic shows
+ * its preview untagged and uncounted, and any other address goes on to the
+ * page renderer, which owns draft pages and 404s.
  */
 async function routeGoAddress(request: NextRequest) {
   const segments = request.nextUrl.pathname.split("/").filter(Boolean);
-  if (segments.length < 2 || hasValidatedDraftMode(request)) {
-    return NextResponse.next();
-  }
+  if (segments.length < 2) return NextResponse.next();
+  const isDraftMode = hasValidatedDraftMode(request);
 
   const slug = segments.join("/");
   const code = segments.slice(1).join("/");
   if (isPageSlug(slug)) {
+    const params = {
+      slug,
+      // A clinic's code is a single segment; nothing matches an empty code.
+      code: segments.length === 2 ? code : "",
+    };
     let address: GO_ADDRESS_QUERY_RESULT;
     try {
-      address = await client.fetch<GO_ADDRESS_QUERY_RESULT>(GO_ADDRESS_QUERY, {
-        slug,
-        // A clinic's code is a single segment; nothing matches an empty code.
-        code: segments.length === 2 ? code : "",
-      });
+      address = isDraftMode
+        ? await client.fetch<GO_ADDRESS_QUERY_RESULT>(
+            GO_ADDRESS_QUERY,
+            params,
+            draftLookupOptions(),
+          )
+        : await client.fetch<GO_ADDRESS_QUERY_RESULT>(GO_ADDRESS_QUERY, params);
     } catch {
       return NextResponse.next();
     }
     if (address.page) return NextResponse.next();
     if (address.clinic) {
-      const route = routeClinicAddress(
-        { code, hasOwnPage: address.clinic.hasOwnPage },
-        request.nextUrl.searchParams,
-        address.generalPageSlug,
-      );
+      const clinic = { code, hasOwnPage: address.clinic.hasOwnPage };
+      const route = isDraftMode
+        ? routeClinicPreview(clinic, address.generalPageSlug)
+        : routeClinicAddress(clinic, request.nextUrl.searchParams, address.generalPageSlug);
       return route.type === "rewrite"
         ? NextResponse.rewrite(new URL(route.path, request.url))
         : NextResponse.redirect(new URL(route.location, request.url), 302);
     }
   }
+  if (isDraftMode) return NextResponse.next();
 
   const destination = new URL(GO_FALLBACK_PATH, request.url);
   destination.search = new URLSearchParams({

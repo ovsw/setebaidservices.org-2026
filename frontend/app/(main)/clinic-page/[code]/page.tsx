@@ -1,11 +1,16 @@
 import type { Metadata } from "next";
+import { draftMode } from "next/headers";
 import { notFound } from "next/navigation";
 
 import { ClinicWelcome } from "@/components/clinic-welcome";
 import { RootContentView } from "@/components/root-content";
 import { notFoundIfHidden } from "@/lib/public-visibility";
 import { fetchClinicPage, fetchSanityPageBySlug } from "@/sanity/lib/fetch";
-import { sanityFetchStaticParams } from "@/sanity/lib/live";
+import {
+  getDynamicFetchOptions,
+  sanityFetchStaticParams,
+  type DynamicFetchOptions,
+} from "@/sanity/lib/live";
 import { generatePageMetadata } from "@/sanity/lib/metadata";
 import { fetchSeoSettings } from "@/sanity/lib/seo-settings";
 import { CLINIC_PAGE_CODES_QUERY } from "@/sanity/queries/clinic";
@@ -18,10 +23,17 @@ import { clinicCodeError } from "../../../../../shared/clinics";
 // content of the general page for clinics (Clinic settings; /go/doctor when
 // unset) with the clinic's name and message on top, so every clinic page
 // follows that one page, Hidden setting included.
+//
+// In draft mode (Studio Presentation) it reads the clinic, Clinic settings
+// and the general page with Presentation's perspective and stega, so an
+// unpublished clinic and unpublished edits show, click to edit and update
+// live, and a Hidden general page still shows, as Hidden pages do there.
 
 export const instant = false;
 
 const CLINIC_STATIC_PARAM_SENTINEL = "__missing-clinic__";
+
+const PUBLISHED: DynamicFetchOptions = { perspective: "published", stega: false };
 
 export async function generateStaticParams() {
   const { data: clinics } = (await sanityFetchStaticParams({
@@ -34,16 +46,12 @@ export async function generateStaticParams() {
   return params.length ? params : [{ code: CLINIC_STATIC_PARAM_SENTINEL }];
 }
 
-async function readClinicPage(code: string) {
+async function readClinicPage(code: string, options: DynamicFetchOptions) {
   if (clinicCodeError(code)) return null;
-  const { clinic, generalPageSlug } = await fetchClinicPage(code);
+  const { clinic, generalPageSlug } = await fetchClinicPage(code, options);
   if (!clinic?.name) return null;
   const path = clinicGeneralPagePath(generalPageSlug);
-  const page = await fetchSanityPageBySlug({
-    slug: path.slice(1),
-    perspective: "published",
-    stega: false,
-  });
+  const page = await fetchSanityPageBySlug({ slug: path.slice(1), ...options });
   return page ? { clinic, page, path } : null;
 }
 
@@ -51,7 +59,10 @@ export async function generateMetadata(props: {
   params: Promise<{ code: string }>;
 }): Promise<Metadata> {
   const { code } = await props.params;
-  const [found, settings] = await Promise.all([readClinicPage(code), fetchSeoSettings()]);
+  const [found, settings] = await Promise.all([
+    readClinicPage(code, PUBLISHED),
+    fetchSeoSettings(),
+  ]);
   if (!found) return {};
   const metadata = generatePageMetadata({
     page: found.page,
@@ -65,15 +76,34 @@ export async function generateMetadata(props: {
 export default async function ClinicPageRoute(props: {
   params: Promise<{ code: string }>;
 }) {
+  const { isEnabled: isDraftMode } = await draftMode();
+  if (isDraftMode) return <DraftClinicPage params={props.params} />;
+
   const { code } = await props.params;
-  const found = await readClinicPage(code);
+  return <ClinicPage code={code} {...PUBLISHED} isPublic />;
+}
+
+async function DraftClinicPage({ params }: { params: Promise<{ code: string }> }) {
+  const [{ code }, options] = await Promise.all([params, getDynamicFetchOptions()]);
+  return <ClinicPage code={code} {...options} />;
+}
+
+async function ClinicPage({
+  code,
+  perspective,
+  stega,
+  isPublic = false,
+}: { code: string; isPublic?: boolean } & DynamicFetchOptions) {
+  const found = await readClinicPage(code, { perspective, stega });
   if (!found) notFound();
-  notFoundIfHidden(found.page);
+  // Draft mode can use the published perspective too (the client review
+  // link), so the public branch says so explicitly.
+  if (isPublic) notFoundIfHidden(found.page);
 
   return (
     <>
       <ClinicWelcome name={found.clinic.name!} message={found.clinic.message} />
-      <RootContentView content={found.page} perspective="published" stega={false} />
+      <RootContentView content={found.page} perspective={perspective} stega={stega} />
     </>
   );
 }

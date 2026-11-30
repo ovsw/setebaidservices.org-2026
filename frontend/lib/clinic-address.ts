@@ -44,3 +44,21 @@ export function routeClinicAddress(
   }
   return { type: "redirect", location: `${clinicPath(clinic.code)}?${scanTags(clinic.code)}` };
 }
+
+/**
+ * Where /go/<code> takes an editor in draft mode (Studio Presentation), for a
+ * clinic seen with its drafts. Nothing is tagged or counted, and there is no
+ * tagging hop:
+ *
+ * - With its own page: that address shows the clinic's page straight away.
+ * - Without: to the general page for clinics, untagged, which the page route
+ *   draws as Presentation draws any page, Hidden included.
+ */
+export function routeClinicPreview(
+  clinic: { code: string; hasOwnPage: boolean },
+  generalPageSlug?: string | null,
+): ClinicAddressRoute {
+  return clinic.hasOwnPage
+    ? { type: "rewrite", path: `${CLINIC_PAGE_ROUTE}/${clinic.code}` }
+    : { type: "redirect", location: clinicGeneralPagePath(generalPageSlug) };
+}

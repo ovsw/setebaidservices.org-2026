@@ -154,6 +154,11 @@ settings".
   buttons "Download QR code (PNG)" and "Download label sheet (PDF)" (one page,
   six labels; print at 100%, "Actual size"). Send the client the link to the
   clinic and tell them to press the button they need.
+- To show an editor a clinic's preview, send
+  `https://setebaid.sanity.studio/presentation?preview=%2Fgo%2F<code>` (or
+  tell them to press "Open in Presentation" on the clinic). It shows the
+  clinic's drafts, published or not: its own page, or, without one, the
+  general page for clinics.
 - A clinic without its own page sends families to the general page for
   clinics, `/go/doctor` unless Clinic settings names another. Changing that
   page changes every clinic page, so any change to it goes to Ovi.
