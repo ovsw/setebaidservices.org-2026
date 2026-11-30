@@ -5,6 +5,8 @@ import {
 } from "../../shared/content-routes.ts";
 
 export const QR_MEDIUM = "qr-card";
+export const EMAIL_MEDIUM = "email";
+const TRACKED_MEDIUMS = [QR_MEDIUM, EMAIL_MEDIUM];
 
 function normalizePath(value) {
   return typeof value === "string" ? normalizePublicPath(value) : "";
@@ -20,10 +22,13 @@ function getStatusCode(permanent) {
 
 /**
  * Build a QR redirect's tagged destination from its fields. Tags are never
- * free text: both must be lowercase letters, digits and dashes.
+ * free text: both must be lowercase letters, digits and dashes. The medium is
+ * qr-card unless the redirect says its address is a link in an email, so an
+ * email click is never counted as a scan.
  */
 function getQrDestination(record, source, path) {
   const { utmCampaign, utmSource } = record;
+  const utmMedium = record.utmMedium || QR_MEDIUM;
   if (!utmSource && !utmCampaign) return undefined;
   if (!isRouteSlug(utmSource) || !isRouteSlug(utmCampaign)) {
     throw new Error(`QR redirect has an invalid source name or campaign tag: ${source}`);
@@ -31,10 +36,13 @@ function getQrDestination(record, source, path) {
   if (!source.startsWith("/go/")) {
     throw new Error(`QR redirect source must start with /go/: ${source}`);
   }
+  if (!TRACKED_MEDIUMS.includes(utmMedium)) {
+    throw new Error(`QR redirect has an unknown medium: ${source}`);
+  }
 
   const query = new URLSearchParams({
     utm_source: utmSource,
-    utm_medium: QR_MEDIUM,
+    utm_medium: utmMedium,
     utm_campaign: utmCampaign,
   });
   return `${path}?${query}`;

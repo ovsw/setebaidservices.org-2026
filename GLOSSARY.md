@@ -66,7 +66,7 @@ A route from one public URL to a current page: permanent (301) for an old URL, t
 
 **QR redirect**
 
-A redirect with a Source name, from a printed `/go/` address. It adds the UTM tags `utm_source` (the Source), `utm_medium=qr-card` and `utm_campaign` (the campaign tag), and is always temporary, so its target page can change without reprinting the code.
+A redirect with a Source name, from a printed `/go/` address. It adds the UTM tags `utm_source` (the Source), `utm_medium=qr-card` and `utm_campaign` (the campaign tag), and is always temporary, so its target page can change without reprinting the code. A QR redirect whose address is a link in an email carries `utm_medium=email` instead, so its clicks are counted as visits from that Source but not as scans.
 
 **Source**
 

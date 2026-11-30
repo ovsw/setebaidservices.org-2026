@@ -75,9 +75,25 @@ export default defineType({
       type: "string",
       description:
         "For a QR redirect only: the name of the printed card, for example chop-nurses. " +
-        "Visitors arrive tagged with it and with medium qr-card. " +
+        "Visitors arrive tagged with it and with medium qr-card (or email, see below). " +
         "A QR redirect is always temporary (302), so you can change its destination later.",
       validation: (Rule) => Rule.custom(validateRedirectTag("utmSource")),
+    }),
+    defineField({
+      name: "utmMedium",
+      title: "Where the address is used",
+      type: "string",
+      description:
+        "For a QR redirect only. Choose \"A link in an email\" when people click the address " +
+        "in an email: they arrive tagged with medium email, and their visits are not counted as scans.",
+      options: {
+        list: [
+          { title: "A printed QR code", value: "qr-card" },
+          { title: "A link in an email", value: "email" },
+        ],
+        layout: "radio",
+      },
+      hidden: ({ document }) => !document?.utmSource,
     }),
     defineField({
       name: "utmCampaign",
@@ -149,6 +165,7 @@ export default defineType({
       permanent: "permanent",
       source: "source.current",
       status: "status",
+      utmMedium: "utmMedium",
       utmSource: "utmSource",
       clinicName: "clinic.name",
     },
@@ -160,6 +177,7 @@ export default defineType({
       permanent,
       source,
       status,
+      utmMedium,
       utmSource,
       clinicName,
     }) => {
@@ -174,10 +192,8 @@ export default defineType({
 
       return {
         title: `${source || "Untitled"} → ${destination || "Untitled"}`,
-        subtitle: clinicName
-          ? `Clinic ${clinicName}, ${status || "inactive"}`
-          : utmSource
-          ? `QR ${utmSource}, 302 temporary, ${status || "inactive"}`
+        subtitle: utmSource
+          ? `${utmMedium === "email" ? "Email link" : "QR"} ${utmSource}, 302 temporary, ${status || "inactive"}`
           : `${permanent === "false" ? "302 temporary" : "301 permanent"}, ${status || "inactive"}`,
         media: TrendingUpDown,
       };
