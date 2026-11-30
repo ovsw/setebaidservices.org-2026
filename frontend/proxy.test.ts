@@ -593,11 +593,53 @@ describe("clinic /go addresses in draft mode (Presentation)", () => {
     expect(response.headers.get("x-middleware-rewrite")).toBeNull();
   });
 
-  test("still answers 404 for the clinic page route opened directly", async () => {
+  test("recognises a signed draft-mode cookie where Next gives no preview id", async () => {
+    vi.stubEnv("__NEXT_PREVIEW_MODE_ID", "");
+    vi.stubEnv("SANITY_API_READ_TOKEN", "read-token");
+    const { signDraftModeCookie } = await import("@/lib/draft-mode-signature");
+    const signature = await signDraftModeCookie("node-preview-id", "read-token");
+    fetchMock.mockResolvedValue({ page: false, clinic: { hasOwnPage: true } });
+    const { proxy: freshProxy } = await import("@/proxy");
+    const go = (cookie: string) =>
+      freshProxy(
+        new NextRequest("https://www.example.com/go/example-clinic", { headers: { cookie } }),
+      );
+
+    const signed = await go(`__prerender_bypass=node-preview-id; setebaid-draft-mode=${signature}`);
+    expect(signed.headers.get("x-middleware-rewrite")).toBe(
+      "https://www.example.com/clinic-page/example-clinic",
+    );
+
+    // Unsigned, or signed for another value: a visitor, tagged as usual.
+    for (const cookie of [
+      "__prerender_bypass=node-preview-id",
+      `__prerender_bypass=guessed-id; setebaid-draft-mode=${signature}`,
+    ]) {
+      const response = await go(cookie);
+      expect(response.status).toBe(302);
+      expect(response.headers.get("location")).toBe(
+        "https://www.example.com/go/example-clinic?utm_source=example-clinic&utm_medium=qr-card&utm_campaign=clinic",
+      );
+    }
+  });
+
+  test("lets the clinic page route through, for the rewrite the dev server sends back through the proxy", async () => {
     const response = await preview("/clinic-page/example-clinic");
 
-    expect(response.status).toBe(404);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("x-middleware-next")).toBe("1");
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  test("answers 404 for the clinic page route with an unvalidated draft-mode cookie", async () => {
+    const { proxy: freshProxy } = await import("@/proxy");
+    const response = await freshProxy(
+      new NextRequest("https://www.example.com/clinic-page/example-clinic", {
+        headers: { cookie: "__prerender_bypass=guess" },
+      }),
+    );
+
+    expect(response.status).toBe(404);
   });
 
   test("fails open when Sanity cannot answer", async () => {

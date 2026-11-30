@@ -8,6 +8,11 @@ import {
   routeClinicAddress,
   routeClinicPreview,
 } from "@/lib/clinic-address";
+import {
+  DRAFT_MODE_COOKIE,
+  DRAFT_MODE_SIGNATURE_COOKIE,
+  isSignedDraftModeCookie,
+} from "@/lib/draft-mode-signature";
 import { QR_MEDIUM } from "@/lib/redirects.mjs";
 import { isPageSlug } from "@/lib/routes";
 import { client } from "@/sanity/lib/client";
@@ -107,15 +112,25 @@ function notFoundResponse() {
   });
 }
 
-function hasValidatedDraftMode(request: NextRequest) {
-  const cookieValue = request.cookies.get("__prerender_bypass")?.value;
+/**
+ * Whether the request is in a real draft-mode session. Where Next gives the
+ * proxy its preview id, the cookie must match it; otherwise (the Node.js
+ * runtime) it must carry the enable route's signature
+ * (lib/draft-mode-signature.ts).
+ */
+async function hasValidatedDraftMode(request: NextRequest) {
+  const cookieValue = request.cookies.get(DRAFT_MODE_COOKIE)?.value;
+  if (!cookieValue) return false;
   const previewModeId = process.env.__NEXT_PREVIEW_MODE_ID;
-  return Boolean(
-    cookieValue &&
-      previewModeId &&
-      (cookieValue === previewModeId ||
-        (process.env.NODE_ENV !== "production" &&
-          previewModeId === "development-id")),
+  if (previewModeId) {
+    return (
+      cookieValue === previewModeId ||
+      (process.env.NODE_ENV !== "production" && previewModeId === "development-id")
+    );
+  }
+  return isSignedDraftModeCookie(
+    cookieValue,
+    request.cookies.get(DRAFT_MODE_SIGNATURE_COOKIE)?.value,
   );
 }
 
@@ -147,7 +162,8 @@ function draftLookupOptions() {
 async function routeGoAddress(request: NextRequest) {
   const segments = request.nextUrl.pathname.split("/").filter(Boolean);
   if (segments.length < 2) return NextResponse.next();
-  const isDraftMode = hasValidatedDraftMode(request);
+  const isDraftMode =
+    request.cookies.has(DRAFT_MODE_COOKIE) && (await hasValidatedDraftMode(request));
 
   const slug = segments.join("/");
   const code = segments.slice(1).join("/");
@@ -195,12 +211,15 @@ export async function proxy(request: NextRequest) {
     return routeGoAddress(request);
   }
   // A clinic's page is shown only at its /go/ address, through the rewrite
-  // above, which does not pass through the proxy again.
+  // above. In draft mode the route is let through: the dev server sends the
+  // rewritten request through the proxy again, and an editor may see it.
   if (
     request.nextUrl.pathname === CLINIC_PAGE_ROUTE ||
     request.nextUrl.pathname.startsWith(`${CLINIC_PAGE_ROUTE}/`)
   ) {
-    return notFoundResponse();
+    return request.cookies.has(DRAFT_MODE_COOKIE) && (await hasValidatedDraftMode(request))
+      ? NextResponse.next()
+      : notFoundResponse();
   }
 
   if (!request.nextUrl.pathname.startsWith("/stories/")) {
@@ -216,7 +235,11 @@ export async function proxy(request: NextRequest) {
 
     const page = parseBlogPageSegment(segments[3]);
     if (!page) return notFoundResponse();
-    if (hasValidatedDraftMode(request)) return NextResponse.next();
+    // Without a draft-mode cookie this does not wait, so concurrent requests
+    // share one count request.
+    if (request.cookies.has(DRAFT_MODE_COOKIE) && (await hasValidatedDraftMode(request))) {
+      return NextResponse.next();
+    }
 
     const postCount = await getCategoryPostCount(segments[2]);
     if (postCount === undefined) return NextResponse.next();
@@ -236,7 +259,9 @@ export async function proxy(request: NextRequest) {
       : NextResponse.next();
   }
 
-  if (hasValidatedDraftMode(request)) return NextResponse.next();
+  if (request.cookies.has(DRAFT_MODE_COOKIE) && (await hasValidatedDraftMode(request))) {
+    return NextResponse.next();
+  }
 
   let postCount: number;
   try {
