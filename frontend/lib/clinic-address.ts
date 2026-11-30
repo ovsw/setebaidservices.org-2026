@@ -1,9 +1,6 @@
 import { QR_MEDIUM } from "@/lib/redirects.mjs";
-import {
-  CLINIC_CAMPAIGN,
-  CLINIC_CATCH_ALL_PATH,
-  clinicPath,
-} from "../../shared/clinics";
+import { clinicGeneralPagePath } from "../../shared/clinic-settings";
+import { CLINIC_CAMPAIGN, clinicPath } from "../../shared/clinics";
 
 /** The app route that draws a clinic's own page. Only the proxy reaches it. */
 export const CLINIC_PAGE_ROUTE = "/clinic-page";
@@ -25,7 +22,8 @@ function scanTags(code: string) {
  * tagged with the clinic's code as its Source and counted as a QR scan, as a
  * QR redirect's is (lib/redirects.mjs).
  *
- * - Without its own page: to the catch-all clinic page, tagged.
+ * - Without its own page: to the general page for clinics, tagged. Its slug
+ *   comes from Clinic settings; without one it is /go/doctor.
  * - With its own page: first to its own address, tagged, so the page view
  *   carries the tags the analytics read; that tagged address then shows the
  *   clinic's page, and the Website removes the tags from the address bar.
@@ -33,9 +31,13 @@ function scanTags(code: string) {
 export function routeClinicAddress(
   clinic: { code: string; hasOwnPage: boolean },
   searchParams: URLSearchParams,
+  generalPageSlug?: string | null,
 ): ClinicAddressRoute {
   if (!clinic.hasOwnPage) {
-    return { type: "redirect", location: `${CLINIC_CATCH_ALL_PATH}?${scanTags(clinic.code)}` };
+    return {
+      type: "redirect",
+      location: `${clinicGeneralPagePath(generalPageSlug)}?${scanTags(clinic.code)}`,
+    };
   }
   if (searchParams.get("utm_source") === clinic.code) {
     return { type: "rewrite", path: `${CLINIC_PAGE_ROUTE}/${clinic.code}` };

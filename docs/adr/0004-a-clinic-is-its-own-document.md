@@ -51,13 +51,20 @@ clinic, a page or a redirect; redirects refuse a clinic's address and code.
   message (`frontend/app/(main)/clinic-page/[code]`, reached only through
   the proxy). Either way the visit is a QR scan from the clinic's code, and
   the analytics and the team dashboard count it like any card.
-- The catch-all clinic page is one setting, `CLINIC_CATCH_ALL_PATH` in
-  `shared/clinics.ts`, now `/go/doctor`. A clinic page follows that page,
-  its Hidden setting included.
+- The catch-all clinic page, "General page for clinics", is a reference to a
+  page in the `clinicSettings` singleton (Studio "Clinic settings"), read
+  in the same request as the clinic. Without the settings, the page or a
+  routable slug it is `/go/doctor`. A clinic page follows that page, its
+  Hidden setting included.
 - The QR code and the label sheet are downloaded on the clinic, under its
   code: "Download QR code (PNG)" and "Download label sheet (PDF)". The PDF is
   written by `studio/clinics/label-sheet-pdf.ts`, with no PDF library: one
-  page of six labels on the October label positions.
+  page of six labels on the October label positions. Its wording (season,
+  "From your care team at", the line beside the QR code, the two camps, the
+  dates and place, the closing sentence) comes from the published Clinic
+  settings, each field falling back to October's text
+  (`shared/clinic-settings.ts`). A long text shrinks, or wraps where it may
+  take more lines, to stay on the label.
 - `pnpm clinics:import <file.csv>` turns the office's spreadsheet into clinic
   drafts, matched by name or code. It never publishes.
 
@@ -69,5 +76,7 @@ clinic, a page or a redirect; redirects refuse a clinic's address and code.
 - A visit to a clinic with its own page costs one extra redirect, so the
   page view carries the tags the analytics read. A reload in the same tab
   is not counted as a second scan (`frontend/lib/visit-source.ts`).
-- Moving every clinic to another catch-all page is a one-line code change.
+- Moving every clinic to another catch-all page, or changing the label
+  wording for a new season, is an edit in Clinic settings, with no code
+  change. Labels printed earlier keep their old wording.
 - Labels are printed by the office. Nobody counts labels.

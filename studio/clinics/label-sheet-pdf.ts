@@ -7,6 +7,11 @@
 // and text in the PDF standard fonts Helvetica and Helvetica-Bold, which every
 // PDF reader has. Sizes are exact, so the sheet lines up with the labels when
 // it is printed at 100% ("Actual size").
+//
+// The wording comes from Clinic settings (shared/clinic-settings.ts). A text
+// longer than October's shrinks, and wraps where it has room for more lines,
+// so that it stays inside its place on the label.
+import { CLINIC_LABEL_DEFAULTS, type ClinicLabelTexts } from "../../shared/clinic-settings.ts";
 import { clinicQrUrl, clinicShortAddress } from "../../shared/clinics.ts";
 import { qrModules, qrRuns } from "./qr.ts";
 
@@ -24,15 +29,6 @@ const BORDER = 2.2;
 const PADDING = 12;
 const QR_SIZE = 80;
 const QR_GAP = 8;
-
-// The camp details printed on October's labels.
-const SEASON = "2027 Camp Season";
-const CAMP_DATES = "July 11–17, 2027 · Mifflinburg, PA";
-const CAMPS = [
-  { name: "HDYC", place: "Harrisburg Diabetic Youth Camp", ages: "Ages 7–13" },
-  { name: "Camp Setebaid®", place: "at Mount Luther", ages: "Ages 13–17" },
-];
-const NOTE = "Every camper has Type 1, so checks and carb counts are just part of the day.";
 
 type Rgb = readonly [number, number, number];
 const PINE: Rgb = [0.008, 0.286, 0.188]; // #024930
@@ -128,6 +124,76 @@ export function wrapText(text: string, font: Font, size: number, width: number) 
   return lines;
 }
 
+/** The text cut to fit one line of `width`, ending in "…". */
+function cutToWidth(text: string, font: Font, size: number, width: number) {
+  if (textWidth(text, font, size) <= width) return text;
+  const chars = [...text];
+  while (chars.length && textWidth(`${chars.join("").trimEnd()}…`, font, size) > width) chars.pop();
+  return `${chars.join("").trimEnd()}…`;
+}
+
+/**
+ * Text fitted into at most `maxLines` lines of `width`: at `size` when it
+ * fits, else at the largest smaller size that fits, down to `minSize`. Text
+ * that does not fit even at `minSize` is cut and ends in "…", which the
+ * Studio's length limits keep from happening.
+ */
+export function fitText(
+  text: string,
+  font: Font,
+  { size, width, maxLines = 1, minSize = size * 0.6 }: {
+    size: number;
+    width: number;
+    maxLines?: number;
+    minSize?: number;
+  },
+): { lines: string[]; size: number } {
+  const fits = (lines: string[], at: number) =>
+    lines.length <= maxLines && lines.every((line) => textWidth(line, font, at) <= width);
+
+  if (maxLines === 1) {
+    // One line shrinks exactly to the width, as the address under the QR code does.
+    const natural = textWidth(text, font, size);
+    const fitted = natural > width ? (size * width) / natural : size;
+    if (fitted >= minSize) return { lines: [text], size: fitted };
+  } else {
+    for (let step = 0; size - step * 0.1 >= minSize - 1e-9; step += 1) {
+      const at = Number((size - step * 0.1).toFixed(2));
+      const lines = wrapText(text, font, at, width);
+      if (fits(lines, at)) return { lines, size: at };
+    }
+  }
+
+  const lines = wrapText(text, font, minSize, width);
+  const kept = lines.slice(0, maxLines);
+  if (lines.length > maxLines) kept[maxLines - 1] = `${kept[maxLines - 1]} ${lines.slice(maxLines).join(" ")}`;
+  return { lines: kept.map((line) => cutToWidth(line, font, minSize, width)), size: minSize };
+}
+
+/**
+ * Text fitted into a box of `width` and `height`, its lines `lineHeight`
+ * times its size apart: as large as fits, from `size` down to `minSize`.
+ */
+export function fitTextInBox(
+  text: string,
+  font: Font,
+  { size, minSize, width, height, lineHeight }: {
+    size: number;
+    minSize: number;
+    width: number;
+    height: number;
+    lineHeight: number;
+  },
+) {
+  const maxLines = Math.max(1, Math.floor(height / (minSize * lineHeight) + 1e-9));
+  let fitted = fitText(text, font, { size, width, maxLines, minSize });
+  while (fitted.lines.length * fitted.size * lineHeight > height + 1e-9 && fitted.size > minSize) {
+    const smaller = Math.max(minSize, Number((fitted.size - 0.1).toFixed(2)));
+    fitted = fitText(text, font, { size: smaller, width, maxLines, minSize });
+  }
+  return fitted;
+}
+
 function pdfString(text: string) {
   return `(${winAnsiCodes(text)
     .map((code) => {
@@ -146,9 +212,14 @@ function color([r, g, b]: Rgb) {
   return `${num(r)} ${num(g)} ${num(b)}`;
 }
 
+/** A line of text on the page, in points from the top left. */
+export type LabelText = { value: string; x: number; baseline: number; size: number; width: number };
+
 /** Drawing operations, in page points measured from the top left. */
 class Canvas {
   readonly ops: string[] = [];
+  /** Every line of text drawn, where it is, for checking that it fits. */
+  readonly texts: LabelText[] = [];
 
   fillRect(x: number, top: number, width: number, height: number, fill: Rgb) {
     this.ops.push(`${color(fill)} rg ${num(x)} ${num(PAGE_HEIGHT - top - height)} ${num(width)} ${num(height)} re f`);
@@ -162,6 +233,7 @@ class Canvas {
 
   /** Text whose baseline is `baseline` points from the top of the page. */
   text(value: string, x: number, baseline: number, font: Font, size: number, fill: Rgb) {
+    this.texts.push({ value, x, baseline, size, width: textWidth(value, font, size) });
     this.ops.push(
       `BT /${FONT_RESOURCE[font]} ${num(size)} Tf ${color(fill)} rg ${num(x)} ${num(PAGE_HEIGHT - baseline)} Td ${pdfString(value)} Tj ET`,
     );
@@ -208,26 +280,58 @@ function textBlock(
   return top + lines.length * lineHeight;
 }
 
-/** "Scan for costs and financial help", with "financial help" marked in marigold. */
-function scanPrompt(canvas: Canvas, x: number, top: number, width: number, height: number) {
-  const size = 12.5;
-  const lineHeight = size * 1.3;
-  const words = [
-    ...["Scan", "for", "costs", "and"].map((word) => ({ word, mark: false })),
-    ...["financial", "help"].map((word) => ({ word, mark: true })),
-  ];
-  const lines: Array<typeof words> = [];
-  let line: typeof words = [];
-  for (const item of words) {
-    const candidate = [...line, item].map(({ word }) => word).join(" ");
-    if (line.length && textWidth(candidate, "bold", size) > width) {
-      lines.push(line);
-      line = [item];
-    } else {
-      line.push(item);
+/**
+ * Which words of `text` the highlight marks: the first run of words equal to
+ * the highlight's words. A highlight that is not whole words of the text marks
+ * nothing.
+ */
+export function highlightedWords(text: string, highlight: string) {
+  const words = text.split(/\s+/).filter(Boolean);
+  const marked = highlight.split(/\s+/).filter(Boolean);
+  const mark = words.map(() => false);
+  if (!marked.length) return { words, mark };
+  for (let start = 0; start + marked.length <= words.length; start += 1) {
+    if (marked.every((word, index) => words[start + index] === word)) {
+      for (let index = 0; index < marked.length; index += 1) mark[start + index] = true;
+      break;
     }
   }
-  if (line.length) lines.push(line);
+  return { words, mark };
+}
+
+const SCAN_PROMPT_SIZE = 12.5;
+const SCAN_PROMPT_MIN_SIZE = 6.8;
+const SCAN_PROMPT_LINE_HEIGHT = 1.3;
+
+/**
+ * The line beside the QR code, October's "Scan for costs and financial help",
+ * with its highlighted words marked in marigold. A long line shrinks until it
+ * fits beside the QR code.
+ */
+function scanPrompt(
+  canvas: Canvas,
+  { text, highlight }: { text: string; highlight: string },
+  x: number,
+  top: number,
+  width: number,
+  height: number,
+) {
+  const fitted = fitTextInBox(text, "bold", {
+    size: SCAN_PROMPT_SIZE,
+    minSize: SCAN_PROMPT_MIN_SIZE,
+    width,
+    height,
+    lineHeight: SCAN_PROMPT_LINE_HEIGHT,
+  });
+  const { size } = fitted;
+  const lineHeight = size * SCAN_PROMPT_LINE_HEIGHT;
+
+  // The fitted lines, word by word, each word marked or not.
+  const { mark } = highlightedWords(text, highlight);
+  let wordIndex = 0;
+  const lines = fitted.lines.map((line) =>
+    line.split(" ").map((word) => ({ word, mark: mark[wordIndex++] ?? false })),
+  );
 
   const blockTop = top + (height - lines.length * lineHeight) / 2;
   const space = textWidth(" ", "bold", size);
@@ -252,9 +356,20 @@ function scanPrompt(canvas: Canvas, x: number, top: number, width: number, heigh
   });
 }
 
-function label(canvas: Canvas, clinic: LabelClinic, modules: boolean[][], left: number, slotTop: number) {
-  textBlock(canvas, [SEASON], {
-    x: left, top: slotTop + 22, font: "bold", size: 10.5, lineHeight: 10.5 * 1.15, fill: PINE,
+// The gap kept between the two camp columns when a long text fills one.
+const COLUMN_GAP = 4;
+
+function label(
+  canvas: Canvas,
+  clinic: LabelClinic,
+  texts: ClinicLabelTexts,
+  modules: boolean[][],
+  left: number,
+  slotTop: number,
+) {
+  const season = fitText(texts.seasonLine, "bold", { size: 10.5, width: SLOT_WIDTH - 2 * PADDING });
+  textBlock(canvas, season.lines, {
+    x: left, top: slotTop + 22, font: "bold", size: season.size, lineHeight: 10.5 * 1.15, fill: PINE,
     align: "center", width: SLOT_WIDTH,
   });
 
@@ -267,8 +382,9 @@ function label(canvas: Canvas, clinic: LabelClinic, modules: boolean[][], left: 
   const width = SLOT_WIDTH - 2 * (BORDER + PADDING);
   let top = boxTop + BORDER + PADDING;
 
-  top = textBlock(canvas, ["From your care team at"], {
-    x, top, font: "regular", size: 6.8, lineHeight: 6.8 * 1.15, fill: MUTED,
+  const leadIn = fitText(texts.careTeamLeadIn, "regular", { size: 6.8, width });
+  top = textBlock(canvas, leadIn.lines, {
+    x, top, font: "regular", size: leadIn.size, lineHeight: 6.8 * 1.15, fill: MUTED,
   });
   const nameSize = clinic.name.length > 34 ? 7.2 : 8.4;
   const nameTop = top;
@@ -279,44 +395,87 @@ function label(canvas: Canvas, clinic: LabelClinic, modules: boolean[][], left: 
 
   top += 6;
   canvas.qr(modules, x, top, QR_SIZE);
-  scanPrompt(canvas, x + QR_SIZE + QR_GAP, top, width - QR_SIZE - QR_GAP, QR_SIZE);
+  scanPrompt(
+    canvas,
+    { text: texts.scanPrompt, highlight: texts.scanPromptHighlight },
+    x + QR_SIZE + QR_GAP,
+    top,
+    width - QR_SIZE - QR_GAP,
+    QR_SIZE,
+  );
   top += QR_SIZE;
 
   top += 7;
   // A long code shrinks the address to fit the label.
-  const address = clinicShortAddress(clinic.code);
-  const addressSize = Math.min(8.2, (8.2 * width) / textWidth(address, "bold", 8.2));
-  top = textBlock(canvas, [address], {
-    x, top, font: "bold", size: addressSize, lineHeight: 8.2 * 1.15, fill: PINE,
+  const address = fitText(clinicShortAddress(clinic.code), "bold", { size: 8.2, width, minSize: 0 });
+  top = textBlock(canvas, address.lines, {
+    x, top, font: "bold", size: address.size, lineHeight: 8.2 * 1.15, fill: PINE,
   });
   top += 6;
   canvas.fillRect(x, top, width, 0.6, RULE);
   top += 0.6;
 
   top += 6;
-  const columnWidth = width / CAMPS.length;
-  const columnBottoms = CAMPS.map((camp, index) => {
+  const camps = [texts.firstCamp, texts.secondCamp];
+  const columnWidth = width / camps.length;
+  const textWidthInColumn = columnWidth - COLUMN_GAP;
+  const columnBottoms = camps.map((camp, index) => {
     const columnX = x + index * columnWidth;
-    let columnTop = textBlock(canvas, [camp.name], {
-      x: columnX, top, font: "bold", size: 8.2, lineHeight: 8.2 * 1.35, fill: INK,
+    const name = fitText(camp.name, "bold", { size: 8.2, width: textWidthInColumn });
+    let columnTop = textBlock(canvas, name.lines, {
+      x: columnX, top, font: "bold", size: name.size, lineHeight: 8.2 * 1.35, fill: INK,
     });
-    columnTop = textBlock(canvas, wrapText(camp.place, "regular", 6.8, columnWidth), {
-      x: columnX, top: columnTop, font: "regular", size: 6.8, lineHeight: 6.8 * 1.35, fill: INK,
+    const subLine = fitText(camp.subLine, "regular", {
+      size: 6.8, width: textWidthInColumn, maxLines: 2, minSize: 5.6,
     });
-    return textBlock(canvas, [camp.ages], {
-      x: columnX, top: columnTop, font: "bold", size: 6.8, lineHeight: 6.8 * 1.35, fill: PINE,
+    columnTop = textBlock(canvas, subLine.lines, {
+      x: columnX, top: columnTop, font: "regular", size: subLine.size, lineHeight: 6.8 * 1.35, fill: INK,
+    });
+    const ages = fitText(camp.ages, "bold", { size: 6.8, width: textWidthInColumn });
+    return textBlock(canvas, ages.lines, {
+      x: columnX, top: columnTop, font: "bold", size: ages.size, lineHeight: 6.8 * 1.35, fill: PINE,
     });
   });
   top = Math.max(...columnBottoms);
 
   top += 6;
-  top = textBlock(canvas, [CAMP_DATES], {
-    x, top, font: "bold", size: 7.6, lineHeight: 7.6 * 1.15, fill: INK,
+  const dates = fitText(texts.datesAndPlace, "bold", { size: 7.6, width });
+  top = textBlock(canvas, dates.lines, {
+    x, top, font: "bold", size: dates.size, lineHeight: 7.6 * 1.15, fill: INK,
   });
   top += 5;
-  textBlock(canvas, wrapText(NOTE, "regular", 6.8, width), {
-    x, top, font: "regular", size: 6.8, lineHeight: 6.8 * 1.35, fill: INK,
+  // The closing sentence takes the room left above the label's bottom padding.
+  const closing = fitTextInBox(texts.closingSentence, "regular", {
+    size: 6.8,
+    minSize: 5.6,
+    width,
+    height: Math.max(0, boxTop + LABEL_HEIGHT - BORDER - PADDING - top),
+    lineHeight: 1.35,
   });
+  return textBlock(canvas, closing.lines, {
+    x, top, font: "regular", size: closing.size, lineHeight: closing.size * 1.35, fill: INK,
+  });
+}
+
+/**
+ * One label drawn at the top left of the page: the lines of text it prints,
+ * where its text ends, and the box inside its border and padding that the
+ * text must stay in (the season line above the box takes the slot's width).
+ */
+export function clinicLabelLayout(clinic: LabelClinic, texts: ClinicLabelTexts = CLINIC_LABEL_DEFAULTS) {
+  const canvas = new Canvas();
+  const bottom = label(canvas, clinic, texts, qrModules(clinicQrUrl(clinic.code)), 0, 0);
+  return {
+    texts: canvas.texts,
+    bottom,
+    slotWidth: SLOT_WIDTH,
+    box: {
+      top: SEASON_HEIGHT + BORDER + PADDING,
+      left: BORDER + PADDING,
+      right: SLOT_WIDTH - BORDER - PADDING,
+      bottom: SEASON_HEIGHT + LABEL_HEIGHT - BORDER - PADDING,
+    },
+  };
 }
 
 /** The document title in plain ASCII, which every PDF reader shows the same. */
@@ -356,12 +515,15 @@ function pdfFile(content: string, title: string) {
   return file;
 }
 
-/** The label sheet for one clinic: a one-page PDF, six labels on the page. */
-export function clinicLabelSheetPdf(clinic: LabelClinic): Uint8Array {
+/** The label sheet for one clinic: a one-page PDF, six labels on the page, in the given wording. */
+export function clinicLabelSheetPdf(
+  clinic: LabelClinic,
+  texts: ClinicLabelTexts = CLINIC_LABEL_DEFAULTS,
+): Uint8Array {
   const canvas = new Canvas();
   const modules = qrModules(clinicQrUrl(clinic.code));
   for (const top of SLOT_TOPS) {
-    for (const left of SLOT_LEFTS) label(canvas, clinic, modules, left, top);
+    for (const left of SLOT_LEFTS) label(canvas, clinic, texts, modules, left, top);
   }
   return new TextEncoder().encode(pdfFile(canvas.ops.join("\n"), `Clinic labels: ${asciiTitle(clinic.name)}`));
 }

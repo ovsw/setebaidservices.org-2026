@@ -17,7 +17,8 @@ import path from "node:path";
 import process from "node:process";
 import { createClient } from "@sanity/client";
 
-import { CLINIC_CATCH_ALL_PATH, clinicPath } from "../../shared/clinics.ts";
+import { clinicGeneralPagePath } from "../../shared/clinic-settings.ts";
+import { clinicPath } from "../../shared/clinics.ts";
 import { planClinicImport, readClinicSheet } from "./lib/clinics.mjs";
 
 const USAGE = "Usage: pnpm clinics:import <file.csv> [--apply]";
@@ -61,14 +62,17 @@ const data = await client.fetch(`{
   "pages": *[_type == "page" && slug.current match "*go/*"].slug.current,
   "redirects": *[_type == "redirect" && !(_id in path("versions.**"))]{
     _id, "source": source.current, utmSource
-  }
+  },
+  "generalPageSlug": *[_id == "clinicSettings"][0].generalPage->slug.current
 }`);
 
-const plan = planClinicImport({ clinics: sheet.clinics, ...data });
+const { generalPageSlug, ...known } = data;
+const plan = planClinicImport({ clinics: sheet.clinics, ...known });
+const generalPage = clinicGeneralPagePath(generalPageSlug);
 const errors = [...sheet.errors, ...plan.errors].sort((a, b) => a.line - b.line);
 
 for (const { action, code, name, hasOwnPage } of plan.actions) {
-  const target = hasOwnPage ? "its own page" : `the catch-all page ${CLINIC_CATCH_ALL_PATH}`;
+  const target = hasOwnPage ? "its own page" : `the general page ${generalPage}`;
   console.log(`  ${action.padEnd(9)} ${clinicPath(code)}  →  ${target}  (${name})`);
 }
 

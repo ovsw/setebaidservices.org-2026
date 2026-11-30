@@ -2,7 +2,6 @@ import { defineField, defineType } from "sanity";
 import { Stethoscope } from "lucide-react";
 
 import {
-  CLINIC_CATCH_ALL_PATH,
   CLINIC_CODE_MAX_LENGTH,
   CLINIC_MESSAGE_MAX_LENGTH,
   CLINIC_NAME_MAX_LENGTH,
@@ -16,8 +15,8 @@ import { requiredText } from "../validation/required-text";
 /**
  * A doctor's office or clinic that hands out Camp Setebaid labels. Its label
  * prints the QR code for /go/<code>. With its own page, that address shows
- * the catch-all clinic page with the clinic's name and message on top;
- * without, it sends families to the catch-all clinic page. Either way the
+ * the general page for clinics (Clinic settings) with the clinic's name and
+ * message on top; without, it sends families to that page. Either way the
  * visit counts for the clinic. See docs/adr/0004-a-clinic-is-its-own-document.md.
  */
 export default defineType({
@@ -57,9 +56,9 @@ export default defineType({
       type: "boolean",
       initialValue: false,
       description:
-        `On: its address shows a page with the clinic's name and the message below, above ` +
-        `the content of ${CLINIC_CATCH_ALL_PATH}. Off: its address goes to the catch-all ` +
-        `clinic page, ${CLINIC_CATCH_ALL_PATH}. The QR code is the same either way.`,
+        "On: its address shows a page with the clinic's name and the message below, above " +
+        "the content of the general page for clinics (set in Clinic settings). Off: its " +
+        "address goes to that general page. The QR code is the same either way.",
     }),
     defineField({
       name: "message",
@@ -86,7 +85,7 @@ export default defineType({
     prepare: ({ name, code, hasOwnPage }) => ({
       title: name || "Unnamed clinic",
       subtitle: `${code ? clinicPath(code) : "No code yet"}, ${
-        hasOwnPage ? "own page" : "catch-all page"
+        hasOwnPage ? "own page" : "general page"
       }`,
     }),
   },

@@ -1,10 +1,15 @@
 import { DownloadIcon } from "@sanity/icons/Download";
 import { Box, Button, Card, Flex, Stack, Text } from "@sanity/ui";
-import { useMemo, useState } from "react";
-import { type SlugInputProps, useEditState, useFormValue } from "sanity";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { type SlugInputProps, useClient, useEditState, useFormValue } from "sanity";
 
 import {
-  CLINIC_CATCH_ALL_PATH,
+  CLINIC_SETTINGS_ID,
+  clinicGeneralPagePath,
+  clinicLabelTexts,
+  type StoredClinicLabelTexts,
+} from "../../shared/clinic-settings.ts";
+import {
   clinicCodeError,
   clinicQrUrl,
   clinicShortAddress,
@@ -14,6 +19,77 @@ import { QR_QUIET_ZONE, qrModules, qrRuns } from "./qr.ts";
 
 // Pixels per QR module in the downloaded image: about 4 cm at 300 dpi.
 const PNG_MODULE_PIXELS = 20;
+
+// The published Clinic settings, and whether they have unpublished changes.
+const CLINIC_SETTINGS_QUERY = `{
+  "published": *[_id == $id][0]{
+    seasonLine,
+    careTeamLeadIn,
+    scanPrompt,
+    scanPromptHighlight,
+    firstCamp,
+    secondCamp,
+    datesAndPlace,
+    closingSentence,
+    "generalPageSlug": generalPage->slug.current
+  },
+  "hasDraft": defined(*[_id == $draftId][0]._id)
+}`;
+
+type ClinicSettingsState =
+  | { status: "loading" }
+  | { status: "error" }
+  | {
+      status: "ready";
+      published: (StoredClinicLabelTexts & { generalPageSlug?: string | null }) | null;
+      hasDraft: boolean;
+    };
+
+/** Reads the published Clinic settings; `refresh` reads them again. */
+function useClinicSettings() {
+  const client = useClient({ apiVersion: "2026-03-23" });
+  const [state, setState] = useState<ClinicSettingsState>({ status: "loading" });
+
+  const refresh = useCallback(async (): Promise<ClinicSettingsState> => {
+    try {
+      const result = await client
+        .withConfig({ perspective: "raw" })
+        .fetch<Omit<Extract<ClinicSettingsState, { status: "ready" }>, "status">>(
+          CLINIC_SETTINGS_QUERY,
+          { id: CLINIC_SETTINGS_ID, draftId: `drafts.${CLINIC_SETTINGS_ID}` },
+        );
+      const next: ClinicSettingsState = { status: "ready", ...result };
+      setState(next);
+      return next;
+    } catch {
+      const next: ClinicSettingsState = { status: "error" };
+      setState(next);
+      return next;
+    }
+  }, [client]);
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
+  return { settings: state, refresh };
+}
+
+/** What the panel says about the wording the labels use, or null when there is nothing to say. */
+function wordingNotice(settings: ClinicSettingsState) {
+  if (settings.status === "error") {
+    return "Clinic settings could not be read, so the label sheet uses the standard wording.";
+  }
+  if (settings.status !== "ready") return null;
+  if (!settings.published) {
+    return settings.hasDraft
+      ? "Clinic settings is not published yet, so the label sheet uses the standard wording. Publish Clinic settings to print the wording there."
+      : "The label sheet uses the standard wording: Clinic settings has not been published yet.";
+  }
+  return settings.hasDraft
+    ? "Clinic settings has unpublished changes. The label sheet uses its published wording until you publish them."
+    : null;
+}
 
 function download(blob: Blob, fileName: string) {
   const url = URL.createObjectURL(blob);
@@ -85,6 +161,7 @@ export function ClinicCodeInput(props: SlugInputProps) {
   const { published } = useEditState(documentId, "clinic");
   const publishedCode = (published?.code as { current?: string } | undefined)?.current;
   const [error, setError] = useState<string | null>(null);
+  const { settings, refresh } = useClinicSettings();
 
   const valid = Boolean(code && !clinicCodeError(code));
   const modules = useMemo(() => (valid && code ? qrModules(clinicQrUrl(code)) : null), [code, valid]);
@@ -102,16 +179,23 @@ export function ClinicCodeInput(props: SlugInputProps) {
     }
   }
 
-  function downloadLabels() {
+  async function downloadLabels() {
     setError(null);
     try {
-      const pdf = clinicLabelSheetPdf({ name: clinicName, code: code! });
+      // Read the settings again, so the sheet has the latest published wording.
+      const latest = await refresh();
+      const texts = clinicLabelTexts(latest.status === "ready" ? latest.published : null);
+      const pdf = clinicLabelSheetPdf({ name: clinicName, code: code! }, texts);
       download(new Blob([pdf as BlobPart], { type: "application/pdf" }), `labels-${code}.pdf`);
     } catch (cause) {
       setError(`The label sheet could not be made: ${cause instanceof Error ? cause.message : String(cause)}`);
     }
   }
 
+  const generalPage = clinicGeneralPagePath(
+    settings.status === "ready" ? settings.published?.generalPageSlug : null,
+  );
+  const wording = wordingNotice(settings);
   const notice = !published
     ? "This clinic is not published yet, so its address does not work yet. Publish it before you print."
     : publishedCode && publishedCode !== code
@@ -133,7 +217,7 @@ export function ClinicCodeInput(props: SlugInputProps) {
               <Text muted size={1}>
                 {hasOwnPage
                   ? "Shows this clinic's own page."
-                  : `Goes to the catch-all clinic page, ${CLINIC_CATCH_ALL_PATH}.`}{" "}
+                  : `Goes to the general page for clinics, ${generalPage}.`}{" "}
                 Visits count for {code} on the team dashboard.
               </Text>
               <Flex gap={2} wrap="wrap">
@@ -152,8 +236,13 @@ export function ClinicCodeInput(props: SlugInputProps) {
               </Flex>
               <Text muted size={1}>
                 The label sheet is one page of six labels. Print it at 100% (Actual size) on the
-                rack card label sheets, as many copies as you need.
+                rack card label sheets, as many copies as you need. Its wording is set in Clinic settings.
               </Text>
+              {wording && (
+                <Card padding={2} radius={2} tone="caution">
+                  <Text size={1}>{wording}</Text>
+                </Card>
+              )}
               {notice && (
                 <Card padding={2} radius={2} tone="caution">
                   <Text size={1}>{notice}</Text>

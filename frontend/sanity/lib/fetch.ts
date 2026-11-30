@@ -61,7 +61,10 @@ export function fetchSanityPageBySlug({
   return fetchCached({ query: PAGE_QUERY, params: { slug }, perspective, stega });
 }
 
-/** A published clinic with its own page; drafts never show on its address. */
+/**
+ * A published clinic with its own page, and the slug of the general page for
+ * clinics from the published Clinic settings; drafts never show on its address.
+ */
 export function fetchClinicPage(code: string): Promise<CLINIC_PAGE_QUERY_RESULT> {
   return fetchCached({
     query: CLINIC_PAGE_QUERY,

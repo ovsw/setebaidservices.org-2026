@@ -389,8 +389,12 @@ describe("clinic /go addresses", () => {
     return freshProxy(new NextRequest(`https://www.example.com${path}`));
   }
 
-  test("sends a clinic without its own page to the catch-all clinic page, tagged", async () => {
-    fetchMock.mockResolvedValueOnce({ page: false, clinic: { hasOwnPage: false } });
+  test("without Clinic settings, sends a clinic without its own page to /go/doctor, tagged", async () => {
+    fetchMock.mockResolvedValueOnce({
+      page: false,
+      clinic: { hasOwnPage: false },
+      generalPageSlug: null,
+    });
 
     const response = await request("/go/example-clinic");
 
@@ -401,6 +405,22 @@ describe("clinic /go addresses", () => {
     expect(response.status).toBe(302);
     expect(response.headers.get("location")).toBe(
       "https://www.example.com/go/doctor?utm_source=example-clinic&utm_medium=qr-card&utm_campaign=clinic",
+    );
+  });
+
+  test("sends a clinic without its own page to the general page from Clinic settings", async () => {
+    fetchMock.mockResolvedValueOnce({
+      page: false,
+      clinic: { hasOwnPage: false },
+      generalPageSlug: "go/clinics",
+    });
+
+    const response = await request("/go/example-clinic");
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toBe(
+      "https://www.example.com/go/clinics?utm_source=example-clinic&utm_medium=qr-card&utm_campaign=clinic",
     );
   });
 

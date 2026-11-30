@@ -4,15 +4,10 @@
 //
 // Every clinic's printed address is /go/<code>, and its code is the Source
 // that the Website records for visits from its label. The Studio, the
-// spreadsheet import and the Website share the rules below.
+// spreadsheet import and the Website share the rules below. The general page
+// for clinics and the label wording are set in Clinic settings; see
+// shared/clinic-settings.ts.
 import { isRouteSlug } from "./content-routes.ts";
-
-/**
- * The catch-all clinic page: where a clinic without its own page sends
- * families, and the content that a clinic's own page is built from. Change
- * it here to point every clinic at another published page.
- */
-export const CLINIC_CATCH_ALL_PATH = "/go/doctor";
 
 /** The campaign tag on every visit from a clinic label. */
 export const CLINIC_CAMPAIGN = "clinic";

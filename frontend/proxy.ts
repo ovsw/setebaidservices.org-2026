@@ -119,8 +119,9 @@ function hasValidatedDraftMode(request: NextRequest) {
  * A /go/ address is a published page, or a published clinic (see
  * lib/clinic-address.ts). Any other /go/ address still reaches the family: it
  * lands on Ask about camp, tagged with its code. QR redirects run before the
- * proxy, so they never get here. Clinics are looked up on each request, so a
- * newly published clinic works without a new build.
+ * proxy, so they never get here. Clinics, and the general page for clinics
+ * from Clinic settings, are looked up in the same request each time, so a
+ * newly published clinic or setting works without a new build.
  */
 async function routeGoAddress(request: NextRequest) {
   const segments = request.nextUrl.pathname.split("/").filter(Boolean);
@@ -146,6 +147,7 @@ async function routeGoAddress(request: NextRequest) {
       const route = routeClinicAddress(
         { code, hasOwnPage: address.clinic.hasOwnPage },
         request.nextUrl.searchParams,
+        address.generalPageSlug,
       );
       return route.type === "rewrite"
         ? NextResponse.rewrite(new URL(route.path, request.url))

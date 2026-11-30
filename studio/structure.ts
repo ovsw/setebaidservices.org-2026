@@ -16,6 +16,7 @@ import {
   TrendingUpDown,
   PanelRight,
   Stethoscope,
+  SlidersHorizontal,
 } from "lucide-react";
 import type { StructureResolver } from "sanity/structure";
 
@@ -174,6 +175,17 @@ export const structure: StructureResolver = (S) =>
           S.documentTypeList("clinic")
             .title("Clinics")
             .defaultOrdering([{ field: "name", direction: "asc" }])
+        ),
+      // The wording on every clinic's labels and the general page for clinics.
+      S.listItem()
+        .id("clinicSettings")
+        .title("Clinic settings")
+        .icon(SlidersHorizontal)
+        .child(
+          S.editor()
+            .id("clinicSettings")
+            .schemaType("clinicSettings")
+            .documentId("clinicSettings")
         ),
       S.divider(),
       S.listItem()

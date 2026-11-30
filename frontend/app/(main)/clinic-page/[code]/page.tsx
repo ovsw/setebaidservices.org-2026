@@ -10,17 +10,18 @@ import { generatePageMetadata } from "@/sanity/lib/metadata";
 import { fetchSeoSettings } from "@/sanity/lib/seo-settings";
 import { CLINIC_PAGE_CODES_QUERY } from "@/sanity/queries/clinic";
 import type { CLINIC_PAGE_CODES_QUERY_RESULT } from "@/sanity.types";
-import { CLINIC_CATCH_ALL_PATH, clinicCodeError } from "../../../../../shared/clinics";
+import { clinicGeneralPagePath } from "../../../../../shared/clinic-settings";
+import { clinicCodeError } from "../../../../../shared/clinics";
 
 // A clinic's own page. The proxy shows it at the clinic's address,
 // /go/<code>, and answers 404 for this route's own address. It is the
-// catch-all clinic page's content with the clinic's name and message on top,
-// so every clinic page follows that one page, Hidden setting included.
+// content of the general page for clinics (Clinic settings; /go/doctor when
+// unset) with the clinic's name and message on top, so every clinic page
+// follows that one page, Hidden setting included.
 
 export const instant = false;
 
 const CLINIC_STATIC_PARAM_SENTINEL = "__missing-clinic__";
-const CATCH_ALL_SLUG = CLINIC_CATCH_ALL_PATH.replace(/^\/+/, "");
 
 export async function generateStaticParams() {
   const { data: clinics } = (await sanityFetchStaticParams({
@@ -35,11 +36,15 @@ export async function generateStaticParams() {
 
 async function readClinicPage(code: string) {
   if (clinicCodeError(code)) return null;
-  const [clinic, page] = await Promise.all([
-    fetchClinicPage(code),
-    fetchSanityPageBySlug({ slug: CATCH_ALL_SLUG, perspective: "published", stega: false }),
-  ]);
-  return clinic?.name && page ? { clinic, page } : null;
+  const { clinic, generalPageSlug } = await fetchClinicPage(code);
+  if (!clinic?.name) return null;
+  const path = clinicGeneralPagePath(generalPageSlug);
+  const page = await fetchSanityPageBySlug({
+    slug: path.slice(1),
+    perspective: "published",
+    stega: false,
+  });
+  return page ? { clinic, page, path } : null;
 }
 
 export async function generateMetadata(props: {
@@ -50,10 +55,10 @@ export async function generateMetadata(props: {
   if (!found) return {};
   const metadata = generatePageMetadata({
     page: found.page,
-    path: CLINIC_CATCH_ALL_PATH,
+    path: found.path,
     settings,
   });
-  // The catch-all page is the one to index; this is its copy for one clinic.
+  // The general page is the one to index; this is its copy for one clinic.
   return { ...metadata, robots: { index: false, follow: true } };
 }
 

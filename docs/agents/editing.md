@@ -147,9 +147,15 @@ settings".
   buttons "Download QR code (PNG)" and "Download label sheet (PDF)" (one page,
   six labels; print at 100%, "Actual size"). Send the client the link to the
   clinic and tell them to press the button they need.
-- A clinic without its own page sends families to `/go/doctor`, the
-  catch-all clinic page. Changing that page changes every clinic page, so
-  any change to it goes to Ovi.
+- A clinic without its own page sends families to the general page for
+  clinics, `/go/doctor` unless Clinic settings names another. Changing that
+  page changes every clinic page, so any change to it goes to Ovi.
+- The wording on the labels (season, camps, dates, the line beside the QR
+  code) is changed in Studio "Clinic settings", tab "Label wording", not on
+  each clinic.
+- The general page for clinics is changed in Studio "Clinic settings", tab
+  "Website", field "General page for clinics". Publish Clinic settings for
+  either change to take effect.
 
 ## Pages and sections
 

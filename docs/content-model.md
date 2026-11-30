@@ -13,7 +13,7 @@ project `o36mi5w4`, dataset `production`. The schemas live in
 - `category` owns `/stories/category/<slug>/`.
 - `redirect` maps an old path to routed content or an external URL.
 - `clinic` owns `/go/<code>` for a clinic that hands out labels: the
-  Website's proxy sends it to the catch-all clinic page, or shows the
+  Website's proxy sends it to the general page for clinics, or shows the
   clinic's own page there (see `docs/adr/0004-a-clinic-is-its-own-document.md`).
 
 ## Shared content
@@ -21,6 +21,11 @@ project `o36mi5w4`, dataset `production`. The schemas live in
 - `settings`, `navigation`, `footer`, and `blogPostSettings` are global
   documents. With `homePage` and `blogIndex`, they are singletons: the Studio
   keeps exactly one of each (`studio/singletons.ts`).
+- `clinicSettings` (Studio "Clinic settings") is the singleton with the
+  wording of every clinic's label sheet and the general page for clinics.
+  Every field has a default, today's text and `/go/doctor`, which the Studio
+  and the Website use while the document or a field is missing
+  (`shared/clinic-settings.ts`).
 - `author`, `faq`, `faqCategory`, `teamMember`, and `testimonial` are reusable
   records.
 - Pages compose top-level sections through their `blocks` array.
