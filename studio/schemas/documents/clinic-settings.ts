@@ -23,6 +23,7 @@ function labelText({
   max,
   standard,
   rows,
+  nested,
 }: {
   name: string;
   title: string;
@@ -30,13 +31,15 @@ function labelText({
   max: number;
   standard: string;
   rows?: number;
+  /** A field inside an object: field groups exist only on the document. */
+  nested?: boolean;
 }) {
   return defineField({
     name,
     title,
     type: rows ? "text" : "string",
     ...(rows ? { rows } : {}),
-    group: "labels",
+    ...(nested ? {} : { group: "labels" }),
     description: `${description} At most ${max} characters. ${emptyMeansStandard(standard)}`,
     validation: (Rule) => Rule.max(max),
   });
@@ -56,6 +59,7 @@ function campField(name: string, title: string, which: string, standard: ClinicL
         title: "Camp name",
         description: "In bold at the top of the column.",
         max: LIMITS.campName,
+        nested: true,
         standard: standard.name,
       }),
       labelText({
@@ -63,6 +67,7 @@ function campField(name: string, title: string, which: string, standard: ClinicL
         title: "Line under the camp name",
         description: "Where or what the camp is. It may take two short lines.",
         max: LIMITS.campSubLine,
+        nested: true,
         standard: standard.subLine,
       }),
       labelText({
@@ -70,6 +75,7 @@ function campField(name: string, title: string, which: string, standard: ClinicL
         title: "Ages",
         description: "Who the camp is for.",
         max: LIMITS.campAges,
+        nested: true,
         standard: standard.ages,
       }),
     ],
