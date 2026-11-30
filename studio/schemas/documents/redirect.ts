@@ -103,43 +103,6 @@ export default defineType({
       validation: (Rule) => Rule.custom(validateRedirectTag("utmCampaign")),
     }),
     defineField({
-      name: "clinic",
-      title: "Clinic",
-      type: "object",
-      description:
-        "For a clinic's QR label only. The source name is the clinic's code and the address is /go/ and the code. " +
-        "Without a page of its own, a clinic points to the generic clinic page, /go/doctor. " +
-        "Clinics usually come from the clinic spreadsheet (pnpm clinics:import).",
-      options: { collapsible: true, collapsed: false },
-      hidden: ({ document, value }) => !value && !document?.utmSource,
-      fields: [
-        defineField({
-          name: "name",
-          title: "Clinic name",
-          type: "string",
-          description: "Printed on the label and shown to families who scan it.",
-          validation: (Rule) => Rule.required().max(80),
-        }),
-        defineField({
-          name: "message",
-          title: "Message",
-          type: "text",
-          rows: 3,
-          description:
-            "Optional. Shown to families who scan this clinic's label, above the page they land on.",
-          validation: (Rule) => Rule.max(280),
-        }),
-        defineField({
-          name: "labelCount",
-          title: "Labels to print",
-          type: "number",
-          description: "How many labels the label sheet prints for this clinic. Six fill one sheet.",
-          initialValue: 6,
-          validation: (Rule) => Rule.integer().min(1).max(600),
-        }),
-      ],
-    }),
-    defineField({
       name: "permanent",
       title: "Redirect type",
       type: "string",
@@ -167,7 +130,6 @@ export default defineType({
       status: "status",
       utmMedium: "utmMedium",
       utmSource: "utmSource",
-      clinicName: "clinic.name",
     },
     prepare: ({
       destinationId,
@@ -179,7 +141,6 @@ export default defineType({
       status,
       utmMedium,
       utmSource,
-      clinicName,
     }) => {
       const destination =
         getPresentationPath(

@@ -74,6 +74,8 @@ export function isApplicationPath(value?: string | null) {
 
   if (path === "/api" || path.startsWith("/api/")) return true;
   if (path === "/_next" || path.startsWith("/_next/")) return true;
+  // A clinic's own page, which the proxy shows at /go/<code>.
+  if (path === "/clinic-page" || path.startsWith("/clinic-page/")) return true;
   if (/^\/stories\/\d+$/.test(path)) return true;
   return /^\/stories\/category\/[^/]+\/\d+$/.test(path);
 }

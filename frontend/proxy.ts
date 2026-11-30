@@ -3,6 +3,7 @@ import {
   isBlogPageOutOfRange,
   parseBlogPageSegment,
 } from "@/lib/blog-index";
+import { CLINIC_PAGE_ROUTE, routeClinicAddress } from "@/lib/clinic-address";
 import { QR_MEDIUM } from "@/lib/redirects.mjs";
 import { isPageSlug } from "@/lib/routes";
 import { client } from "@/sanity/lib/client";
@@ -10,10 +11,10 @@ import {
   BLOG_CATEGORY_POST_COUNTS_QUERY,
   ELIGIBLE_BLOG_POSTS_COUNT_QUERY,
 } from "@/sanity/queries/blog-index";
-import { PAGE_EXISTS_QUERY } from "@/sanity/queries/page";
+import { GO_ADDRESS_QUERY } from "@/sanity/queries/clinic";
 import type {
   ELIGIBLE_BLOG_POSTS_COUNT_QUERY_RESULT,
-  PAGE_EXISTS_QUERY_RESULT,
+  GO_ADDRESS_QUERY_RESULT,
 } from "@/sanity.types";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -115,9 +116,11 @@ function hasValidatedDraftMode(request: NextRequest) {
 }
 
 /**
- * A /go/ address with no published page and no QR redirect still reaches the
- * family: it lands on Ask about camp, tagged with its code. QR redirects run
- * before the proxy, so they never get here.
+ * A /go/ address is a published page, or a published clinic (see
+ * lib/clinic-address.ts). Any other /go/ address still reaches the family: it
+ * lands on Ask about camp, tagged with its code. QR redirects run before the
+ * proxy, so they never get here. Clinics are looked up on each request, so a
+ * newly published clinic works without a new build.
  */
 async function routeGoAddress(request: NextRequest) {
   const segments = request.nextUrl.pathname.split("/").filter(Boolean);
@@ -126,19 +129,30 @@ async function routeGoAddress(request: NextRequest) {
   }
 
   const slug = segments.join("/");
+  const code = segments.slice(1).join("/");
   if (isPageSlug(slug)) {
+    let address: GO_ADDRESS_QUERY_RESULT;
     try {
-      const pageExists = await client.fetch<PAGE_EXISTS_QUERY_RESULT>(
-        PAGE_EXISTS_QUERY,
-        { slug },
-      );
-      if (pageExists) return NextResponse.next();
+      address = await client.fetch<GO_ADDRESS_QUERY_RESULT>(GO_ADDRESS_QUERY, {
+        slug,
+        // A clinic's code is a single segment; nothing matches an empty code.
+        code: segments.length === 2 ? code : "",
+      });
     } catch {
       return NextResponse.next();
     }
+    if (address.page) return NextResponse.next();
+    if (address.clinic) {
+      const route = routeClinicAddress(
+        { code, hasOwnPage: address.clinic.hasOwnPage },
+        request.nextUrl.searchParams,
+      );
+      return route.type === "rewrite"
+        ? NextResponse.rewrite(new URL(route.path, request.url))
+        : NextResponse.redirect(new URL(route.location, request.url), 302);
+    }
   }
 
-  const code = segments.slice(1).join("/");
   const destination = new URL(GO_FALLBACK_PATH, request.url);
   destination.search = new URLSearchParams({
     utm_source: GO_CODE_PATTERN.test(code) ? code : "unknown",
@@ -150,6 +164,14 @@ async function routeGoAddress(request: NextRequest) {
 export async function proxy(request: NextRequest) {
   if (request.nextUrl.pathname.startsWith("/go/")) {
     return routeGoAddress(request);
+  }
+  // A clinic's page is shown only at its /go/ address, through the rewrite
+  // above, which does not pass through the proxy again.
+  if (
+    request.nextUrl.pathname === CLINIC_PAGE_ROUTE ||
+    request.nextUrl.pathname.startsWith(`${CLINIC_PAGE_ROUTE}/`)
+  ) {
+    return notFoundResponse();
   }
 
   if (!request.nextUrl.pathname.startsWith("/stories/")) {

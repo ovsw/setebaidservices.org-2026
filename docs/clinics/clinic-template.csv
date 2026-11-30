@@ -1,3 +1,3 @@
-Clinic name,Code,Message,Landing page,Labels to print
-EXAMPLE Pediatric Diabetes Clinic (delete this row),example-clinic,"Our care team recommends Camp Setebaid, a week of camp for kids with Type 1.",,6
-SAMPLE Family Health Center (delete this row),sample-health,,/go/nurse,12
+Clinic name,Own page (yes or no),Message for the clinic's own page
+EXAMPLE Children's Diabetes Clinic (delete this row),yes,"You received this card from your care team at EXAMPLE Children's Diabetes Clinic. We know you get excellent care there, and camp is one more support on your diabetes journey."
+SAMPLE Family Health Center (delete this row),no,

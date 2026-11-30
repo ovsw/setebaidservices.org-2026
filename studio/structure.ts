@@ -164,17 +164,15 @@ export const structure: StructureResolver = (S) =>
             .title("Redirects")
             .defaultOrdering([{ field: "source.current", direction: "asc" }])
         ),
-      // A clinic is a QR redirect with a clinic name, so it keeps the
-      // redirect's rebuild-on-publish and the dashboard's per-Source row.
+      // A clinic hands out labels whose QR code opens /go/<code>; its
+      // document offers the QR code and the label sheet for download.
       S.listItem()
         .title("Clinics")
         .icon(Stethoscope)
         .child(
-          S.documentList()
+          S.documentTypeList("clinic")
             .title("Clinics")
-            .schemaType("redirect")
-            .filter('_type == "redirect" && defined(clinic.name)')
-            .defaultOrdering([{ field: "clinic.name", direction: "asc" }])
+            .defaultOrdering([{ field: "name", direction: "asc" }])
         ),
       S.divider(),
       S.listItem()

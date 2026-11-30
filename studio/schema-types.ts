@@ -16,6 +16,7 @@ import blogPostSettings from "./schemas/documents/blog-post-settings";
 import homePage from "./schemas/documents/home-page";
 import footer, { footerSchemaTypes } from "./schemas/documents/footer";
 import redirect from "./schemas/documents/redirect";
+import clinic from "./schemas/documents/clinic";
 
 // Schema UI shared objects
 import blockContent from "./schemas/blocks/shared/block-content";
@@ -93,6 +94,7 @@ export const schemaTypes = [
   homePage,
   footer,
   redirect,
+  clinic,
   ...footerSchemaTypes,
   // shared objects
   blockContent,

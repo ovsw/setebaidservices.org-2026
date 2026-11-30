@@ -146,27 +146,6 @@ test("accepts a QR redirect with a source name and campaign tag", () => {
   );
 });
 
-test("a clinic is a QR redirect from /go/ and its code", () => {
-  const routes = [{ path: "/go/doctor", type: "page" }];
-  const clinic = {
-    source: "/go/example-clinic",
-    destination: "/go/doctor",
-    utmSource: "example-clinic",
-    utmCampaign: "clinic-labels",
-    clinic: { name: "Example Clinic" },
-  };
-  assert.deepEqual(issues(clinic, [], routes), { errors: {} });
-  assert.match(
-    issues({ ...clinic, source: "/go/other" }, [], routes).errors.source,
-    /must be \/go\/example-clinic/,
-  );
-  assert.match(
-    issues({ ...clinic, utmSource: undefined, utmCampaign: undefined }, [], routes).errors
-      .utmSource,
-    /A clinic needs a source name/,
-  );
-});
-
 test("rejects invalid or duplicate QR tags and QR sources outside /go/", () => {
   const routes = [{ path: "/target", type: "page" }];
   const qr = { destination: "/target", utmSource: "chop", utmCampaign: "fall" };
@@ -212,4 +191,19 @@ test("rejects invalid or duplicate QR tags and QR sources outside /go/", () => {
       .utmCampaign,
     /Add a source name/,
   );
+});
+
+test("refuses a clinic's address and code for a redirect", () => {
+  const routes = [{ path: "/target", type: "page" }];
+  const clinicCodes = ["example-clinic"];
+  const check = (current) =>
+    getRedirectValidationIssues({ current, redirects: [], liveRoutes: routes, clinicCodes }).errors;
+
+  assert.match(check({ source: "/go/example-clinic", destination: "/target" }).source, /A clinic already uses/);
+  assert.match(
+    check({ source: "/go/fair", destination: "/target", utmSource: "example-clinic", utmCampaign: "fall" })
+      .utmSource,
+    /A clinic already uses this source name/,
+  );
+  assert.deepEqual(check({ source: "/go/example-clinic/x", destination: "/target" }), {});
 });
