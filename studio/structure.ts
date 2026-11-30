@@ -17,10 +17,24 @@ import {
   PanelRight,
   Stethoscope,
   SlidersHorizontal,
+  FilePenLine,
 } from "lucide-react";
 import type { StructureResolver } from "sanity/structure";
 
-export const structure: StructureResolver = (S) =>
+import {
+  CLINIC_SETTINGS_ID,
+  DEFAULT_CLINIC_GENERAL_PAGE_SLUG,
+} from "../shared/clinic-settings.ts";
+
+// The page every clinic page follows: the one chosen in Clinic settings
+// (published first, then its draft), or the standard general page.
+const CLINIC_GENERAL_PAGE_ID_QUERY = `coalesce(
+  *[_id == $settingsId][0].generalPage._ref,
+  *[_id == "drafts." + $settingsId][0].generalPage._ref,
+  *[_type == "page" && slug.current == $defaultSlug][0]._id
+)`;
+
+export const structure: StructureResolver = (S, context) =>
   S.list()
     .title("Content")
     .items([
@@ -185,6 +199,33 @@ export const structure: StructureResolver = (S) =>
                     .title("Clinics list")
                     .defaultOrdering([{ field: "name", direction: "asc" }])
                 ),
+              // A shortcut to the page that clinics without their own page
+              // land on, and that every clinic's own page shows under its
+              // message. It opens whichever page Clinic settings names.
+              S.listItem()
+                .id("clinicGeneralPage")
+                .title("General page for clinics")
+                .icon(FilePenLine)
+                .child(async () => {
+                  const id = await context
+                    .getClient({ apiVersion: "2026-03-23" })
+                    .fetch<string | null>(
+                      CLINIC_GENERAL_PAGE_ID_QUERY,
+                      {
+                        settingsId: CLINIC_SETTINGS_ID,
+                        defaultSlug: DEFAULT_CLINIC_GENERAL_PAGE_SLUG,
+                      },
+                      { perspective: "raw" },
+                    );
+                  if (!id) {
+                    return S.component(() => null)
+                      .id("clinicGeneralPageMissing")
+                      .title("No general page for clinics is set. Choose one in Clinic settings.");
+                  }
+                  return S.document()
+                    .schemaType("page")
+                    .documentId(id.replace(/^drafts\./, ""));
+                }),
               S.listItem()
                 .id("clinicSettings")
                 .title("Clinic settings")
