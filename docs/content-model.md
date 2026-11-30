@@ -21,7 +21,7 @@ project `o36mi5w4`, dataset `production`. The schemas live in
 - `settings`, `navigation`, `footer`, and `blogPostSettings` are global
   documents. With `homePage` and `blogIndex`, they are singletons: the Studio
   keeps exactly one of each (`studio/singletons.ts`).
-- `clinicSettings` (Studio "Clinic settings") is the singleton with the
+- `clinicSettings` (Studio "Clinics", "Clinic settings") is the singleton with the
   wording of every clinic's label sheet and the general page for clinics.
   Every field has a default, today's text and `/go/doctor`, which the Studio
   and the Website use while the document or a field is missing

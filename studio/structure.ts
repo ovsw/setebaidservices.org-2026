@@ -166,26 +166,36 @@ export const structure: StructureResolver = (S) =>
             .defaultOrdering([{ field: "source.current", direction: "asc" }])
         ),
       // A clinic hands out labels whose QR code opens /go/<code>; its
-      // document offers the QR code and the label sheet for download.
+      // document offers the QR code and the label sheet for download. The
+      // settings hold the wording on every label and the general page.
       S.listItem()
         .id("clinics")
         .title("Clinics")
         .icon(Stethoscope)
         .child(
-          S.documentTypeList("clinic")
+          S.list()
             .title("Clinics")
-            .defaultOrdering([{ field: "name", direction: "asc" }])
-        ),
-      // The wording on every clinic's labels and the general page for clinics.
-      S.listItem()
-        .id("clinicSettings")
-        .title("Clinic settings")
-        .icon(SlidersHorizontal)
-        .child(
-          S.editor()
-            .id("clinicSettings")
-            .schemaType("clinicSettings")
-            .documentId("clinicSettings")
+            .items([
+              S.listItem()
+                .id("clinicsList")
+                .title("Clinics list")
+                .icon(Stethoscope)
+                .child(
+                  S.documentTypeList("clinic")
+                    .title("Clinics list")
+                    .defaultOrdering([{ field: "name", direction: "asc" }])
+                ),
+              S.listItem()
+                .id("clinicSettings")
+                .title("Clinic settings")
+                .icon(SlidersHorizontal)
+                .child(
+                  S.editor()
+                    .id("clinicSettings")
+                    .schemaType("clinicSettings")
+                    .documentId("clinicSettings")
+                ),
+            ])
         ),
       S.divider(),
       S.listItem()

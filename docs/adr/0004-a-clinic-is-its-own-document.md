@@ -33,7 +33,7 @@ something that is not a redirect. It was dropped.
 
 ## Decision
 
-A clinic is a `clinic` document (Studio "Clinics"): its name, a code made
+A clinic is a `clinic` document (Studio "Clinics", "Clinics list"): its name, a code made
 from the name, "This clinic has its own page", and the message for that
 page. The code follows the `/go/` code rules and must not clash with another
 clinic, a page or a redirect; redirects refuse a clinic's address and code.
@@ -52,7 +52,7 @@ clinic, a page or a redirect; redirects refuse a clinic's address and code.
   the proxy). Either way the visit is a QR scan from the clinic's code, and
   the analytics and the team dashboard count it like any card.
 - The catch-all clinic page, "General page for clinics", is a reference to a
-  page in the `clinicSettings` singleton (Studio "Clinic settings"), read
+  page in the `clinicSettings` singleton (Studio "Clinics", "Clinic settings"), read
   in the same request as the clinic. Without the settings, the page or a
   routable slug it is `/go/doctor`. A clinic page follows that page, its
   Hidden setting included.

@@ -151,9 +151,9 @@ settings".
   clinics, `/go/doctor` unless Clinic settings names another. Changing that
   page changes every clinic page, so any change to it goes to Ovi.
 - The wording on the labels (season, camps, dates, the line beside the QR
-  code) is changed in Studio "Clinic settings", tab "Label wording", not on
+  code) is changed in Studio "Clinics", "Clinic settings", tab "Label wording", not on
   each clinic.
-- The general page for clinics is changed in Studio "Clinic settings", tab
+- The general page for clinics is changed in Studio "Clinics", "Clinic settings", tab
   "Website", field "General page for clinics". Publish Clinic settings for
   either change to take effect.
 
