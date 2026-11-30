@@ -105,6 +105,18 @@ async function getCategoryPostCount(slug: string) {
   }
 }
 
+// Marks a request the proxy itself rewrote to a clinic's page. The dev server
+// sends a rewritten request through the proxy again, and without the mark the
+// guard below would answer 404 to the proxy's own rewrite. A visitor who sends
+// the header gains nothing: the page is public at the clinic's /go/ address.
+const CLINIC_PAGE_REWRITE_HEADER = "x-setebaid-clinic-page";
+
+function rewriteToClinicPage(request: NextRequest, path: string) {
+  const headers = new Headers(request.headers);
+  headers.set(CLINIC_PAGE_REWRITE_HEADER, "1");
+  return NextResponse.rewrite(new URL(path, request.url), { request: { headers } });
+}
+
 function notFoundResponse() {
   return new NextResponse("Not Found", {
     headers: { "content-type": "text/plain; charset=utf-8" },
@@ -192,7 +204,7 @@ async function routeGoAddress(request: NextRequest) {
         ? routeClinicPreview(clinic, address.generalPageSlug)
         : routeClinicAddress(clinic, request.nextUrl.searchParams, address.generalPageSlug);
       return route.type === "rewrite"
-        ? NextResponse.rewrite(new URL(route.path, request.url))
+        ? rewriteToClinicPage(request, route.path)
         : NextResponse.redirect(new URL(route.location, request.url), 302);
     }
   }
@@ -217,6 +229,7 @@ export async function proxy(request: NextRequest) {
     request.nextUrl.pathname === CLINIC_PAGE_ROUTE ||
     request.nextUrl.pathname.startsWith(`${CLINIC_PAGE_ROUTE}/`)
   ) {
+    if (request.headers.get(CLINIC_PAGE_REWRITE_HEADER) === "1") return NextResponse.next();
     return request.cookies.has(DRAFT_MODE_COOKIE) && (await hasValidatedDraftMode(request))
       ? NextResponse.next()
       : notFoundResponse();

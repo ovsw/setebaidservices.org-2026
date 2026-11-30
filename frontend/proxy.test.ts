@@ -511,6 +511,18 @@ describe("clinic /go addresses", () => {
     expect(response.status).toBe(404);
     expect(fetchMock).not.toHaveBeenCalled();
   });
+
+  test("lets its own rewrite to a clinic page through when the request comes back to it", async () => {
+    const { proxy: freshProxy } = await import("@/proxy");
+    const response = await freshProxy(
+      new NextRequest("https://www.example.com/clinic-page/example-clinic", {
+        headers: { "x-setebaid-clinic-page": "1" },
+      }),
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("x-middleware-next")).toBe("1");
+  });
 });
 
 describe("clinic /go addresses in draft mode (Presentation)", () => {
