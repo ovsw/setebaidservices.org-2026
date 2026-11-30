@@ -1,5 +1,6 @@
 import { groq } from "next-sanity";
 import { ROOT_SLUG_FILTER } from "../../../shared/root-slug-filter";
+import { simpleRichTextQuery } from "./shared/simple-rich-text";
 
 /**
  * The slug of the general page for clinics, from Clinic settings. Null when
@@ -24,11 +25,15 @@ export const GO_ADDRESS_QUERY = groq`{
 /**
  * A clinic with its own page: its name and message, shown on that page, and
  * the general page for clinics, whose content the page shows under them.
+ * The message is rich text; its links resolve like every other inline link,
+ * so a link to a Hidden page has no address.
  */
 export const CLINIC_PAGE_QUERY = groq`{
   "clinic": *[_type == "clinic" && code.current == $code && hasOwnPage == true][0]{
     name,
-    message
+    "message": message[]{
+      ${simpleRichTextQuery}
+    }
   },
   "generalPageSlug": ${CLINIC_GENERAL_PAGE_SLUG}
 }`;

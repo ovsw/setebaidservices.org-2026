@@ -1,4 +1,4 @@
-import { defineField, defineType } from "sanity";
+import { defineArrayMember, defineField, defineType } from "sanity";
 import { Stethoscope } from "lucide-react";
 
 import {
@@ -6,6 +6,7 @@ import {
   CLINIC_MESSAGE_MAX_LENGTH,
   CLINIC_NAME_MAX_LENGTH,
   clinicCodeFromName,
+  clinicMessageLength,
   clinicPath,
 } from "../../../shared/clinics.ts";
 import { ClinicCodeInput } from "../../clinics/clinic-code-input";
@@ -63,15 +64,40 @@ export default defineType({
     defineField({
       name: "message",
       title: "Message for the clinic's own page",
-      type: "text",
-      rows: 4,
-      description: "Shown under the clinic's name at the top of its own page.",
+      type: "array",
+      description:
+        "Shown under the clinic's name at the top of its own page. It can use bold, italics, " +
+        `links and lists. At most ${CLINIC_MESSAGE_MAX_LENGTH.toLocaleString("en-US")} characters.`,
+      // Paragraphs only: no headings, quotes or images, because the message
+      // sits under the clinic's name, the band's only heading.
+      of: [
+        defineArrayMember({
+          name: "block",
+          type: "block",
+          styles: [{ title: "Normal", value: "normal" }],
+          lists: [
+            { title: "Bulleted list", value: "bullet" },
+            { title: "Numbered list", value: "number" },
+          ],
+          marks: {
+            annotations: [defineArrayMember({ type: "customLink" })],
+            decorators: [
+              { title: "Bold", value: "strong" },
+              { title: "Italic", value: "em" },
+            ],
+          },
+        }),
+      ],
       hidden: ({ document }) => !document?.hasOwnPage,
       validation: (Rule) =>
-        Rule.max(CLINIC_MESSAGE_MAX_LENGTH).custom((value, context) => {
+        Rule.custom((value, context) => {
+          const length = clinicMessageLength(value);
+          if (length > CLINIC_MESSAGE_MAX_LENGTH) {
+            return `Use at most ${CLINIC_MESSAGE_MAX_LENGTH.toLocaleString("en-US")} characters; the message has ${length.toLocaleString("en-US")}`;
+          }
           const document = context.document as { hasOwnPage?: boolean } | undefined;
           if (!document?.hasOwnPage) return true;
-          return typeof value === "string" && value.trim()
+          return length > 0
             ? true
             : "Write the message for the clinic's own page, or turn the own page off";
         }),

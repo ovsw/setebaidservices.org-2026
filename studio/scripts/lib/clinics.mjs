@@ -4,7 +4,9 @@
 // docs/adr/0004-a-clinic-is-its-own-document.md). The spreadsheet is only how
 // Setebaid hands over its first list: one row a clinic, with its name,
 // whether it has its own page, and the message for that page. Codes are made
-// from the names.
+// from the names. The message is plain text in the sheet; the import turns
+// each of its lines into a paragraph of the clinic's rich text message, which
+// the office can format later in the Studio.
 //
 // Everything here is pure, so the tests cover it without a dataset.
 import {
@@ -12,6 +14,8 @@ import {
   CLINIC_NAME_MAX_LENGTH,
   clinicCodeError,
   clinicCodeFromName,
+  clinicMessageFromText,
+  clinicMessageText,
   clinicPath,
 } from "../../../shared/clinics.ts";
 
@@ -143,7 +147,10 @@ export function readClinicSheet(text) {
     const name = cell(row, "name").replace(/\s+/g, " ");
     const ownPageCell = cell(row, "ownPage");
     const hasOwnPage = readOwnPage(ownPageCell);
-    const message = cell(row, "message").replace(/\s+/g, " ");
+    // One line a paragraph: line breaks inside the cell are kept, spaces within
+    // a line are tidied, and empty lines dropped.
+    const message = clinicMessageText(clinicMessageFromText(cell(row, "message")));
+    const messageLength = message.replace(/\n/g, "").length;
     const code = clinicCodeFromName(name);
     const rowErrors = [];
 
@@ -168,9 +175,9 @@ export function readClinicSheet(text) {
     } else if (hasOwnPage && !message) {
       rowErrors.push(`The clinic has its own page, so "${CLINIC_COLUMNS.message}" is needed`);
     }
-    if (message.length > CLINIC_MESSAGE_MAX_LENGTH) {
+    if (messageLength > CLINIC_MESSAGE_MAX_LENGTH) {
       rowErrors.push(
-        `"${CLINIC_COLUMNS.message}" has ${message.length} characters; keep it to ${CLINIC_MESSAGE_MAX_LENGTH}`,
+        `"${CLINIC_COLUMNS.message}" has ${messageLength} characters; keep it to ${CLINIC_MESSAGE_MAX_LENGTH}`,
       );
     }
 
@@ -212,6 +219,22 @@ function comparable(document) {
     hasOwnPage: document?.hasOwnPage === true,
     message: document?.message || undefined,
   });
+}
+
+/**
+ * Whether a stored message has more than the import writes: bold, italics,
+ * links, lists, or anything but plain paragraphs. Replacing it loses that.
+ */
+export function isFormattedClinicMessage(message) {
+  if (!Array.isArray(message)) return false;
+  return message.some(
+    (block) =>
+      block?._type !== "block" ||
+      (block.style ?? "normal") !== "normal" ||
+      block.listItem !== undefined ||
+      (block.markDefs?.length ?? 0) > 0 ||
+      (block.children ?? []).some((span) => span?._type !== "span" || (span.marks?.length ?? 0) > 0),
+  );
 }
 
 function publishedId(id) {
@@ -280,11 +303,28 @@ export function planClinicImport({ clinics, existing = [], pages = [], redirects
       code: { _type: "slug", current: code },
       hasOwnPage: clinic.hasOwnPage,
     };
-    if (clinic.message) next.message = clinic.message;
-    else delete next.message;
+    // The sheet holds the message as plain text. A stored message with the
+    // same text stays as it is, formatting included; otherwise the sheet's
+    // text replaces it, one paragraph a line.
+    const stored = document?.message;
+    const sheetText = clinic.message ?? "";
+    const keepsStored = Array.isArray(stored) && clinicMessageText(stored) === sheetText;
+    let replacesFormattedMessage = false;
+    if (!keepsStored) {
+      replacesFormattedMessage = isFormattedClinicMessage(stored);
+      if (sheetText) next.message = clinicMessageFromText(sheetText);
+      else delete next.message;
+    }
 
     const action = !document ? "create" : comparable(document) === comparable(next) ? "unchanged" : "update";
-    actions.push({ action, code, name: clinic.name, hasOwnPage: clinic.hasOwnPage, document: next });
+    actions.push({
+      action,
+      code,
+      name: clinic.name,
+      hasOwnPage: clinic.hasOwnPage,
+      ...(replacesFormattedMessage ? { replacesFormattedMessage } : {}),
+      document: next,
+    });
   }
 
   return { actions, errors };

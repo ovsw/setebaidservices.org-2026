@@ -128,14 +128,21 @@ settings".
   hands out Camp Setebaid labels. It has `name`, `code` (its address is
   setebaidservices.org/go/<code>; made from the name), `hasOwnPage` ("This
   clinic has its own page", off by default) and `message` (the message on
-  its own page, needed only when `hasOwnPage` is on). Clinic names are
+  its own page, needed only when `hasOwnPage` is on). `message` is rich
+  text: normal paragraphs with bold, italics, links (`customLink`, as in
+  every other rich text) and bulleted or numbered lists; no headings,
+  quotes or images; at most 1,200 characters of text. Clinic names are
   public; never put patient or staff details in a clinic.
 - When the office sends the filled clinic spreadsheet (template and their
   note in `docs/clinics/`), run from the repository root
   `pnpm clinics:import <file.csv>`. It is a dry run: send the office each
   error with its line, and let them fix the sheet. When it is clean, run
   `pnpm clinics:import <file.csv> --apply`. It writes drafts only, matched by
-  clinic name, so running it again changes nothing. Then run
+  clinic name, so running it again changes nothing. The sheet's message is
+  plain text; each line becomes a paragraph. A message formatted later in
+  the Studio is kept while its text matches the sheet; when it does not, the
+  dry run says the row replaces a formatted message. Ask the office before
+  applying such a row. Then run
   `pnpm page:check clinic-<code>` for each id it prints.
 - Publishing a clinic makes its address work. Publish only when the client
   or Ovi asks; do not publish the imported drafts on your own.

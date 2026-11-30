@@ -4,7 +4,10 @@
 // from the name (its address is /go/<code>), whether it has its own page,
 // and the message for that page. Rows match clinics by name, or by the code
 // the name makes, so running the same sheet twice changes nothing. The
-// script never publishes and never deletes.
+// sheet's message is plain text and becomes one paragraph a line; a message
+// formatted later in the Studio is kept while its text matches the sheet's,
+// and the dry run says when a row would replace one. The script never
+// publishes and never deletes.
 //
 // Dry run by default; --apply writes the drafts.
 //
@@ -71,9 +74,15 @@ const plan = planClinicImport({ clinics: sheet.clinics, ...known });
 const generalPage = clinicGeneralPagePath(generalPageSlug);
 const errors = [...sheet.errors, ...plan.errors].sort((a, b) => a.line - b.line);
 
-for (const { action, code, name, hasOwnPage } of plan.actions) {
+for (const { action, code, name, hasOwnPage, replacesFormattedMessage } of plan.actions) {
   const target = hasOwnPage ? "its own page" : `the general page ${generalPage}`;
   console.log(`  ${action.padEnd(9)} ${clinicPath(code)}  →  ${target}  (${name})`);
+  if (replacesFormattedMessage) {
+    console.log(
+      `            its message was formatted in the Studio; the sheet's text differs, so ` +
+        "the sheet's plain text replaces it and the formatting is lost",
+    );
+  }
 }
 
 if (errors.length) {
@@ -85,6 +94,14 @@ if (errors.length) {
 const writes = plan.actions.filter((item) => item.action !== "unchanged");
 const count = (action) => plan.actions.filter((item) => item.action === action).length;
 console.log(`\n${count("create")} to create, ${count("update")} to update, ${count("unchanged")} unchanged.`);
+const formattedLost = plan.actions.filter((item) => item.replacesFormattedMessage).length;
+if (formattedLost) {
+  console.log(
+    `${formattedLost} of them replace a message formatted in the Studio. To keep the formatting, ` +
+      "make the sheet's message the same text as the Studio's (one line a paragraph or list item), " +
+      "or delete that row from the sheet.",
+  );
+}
 
 if (!APPLY) {
   console.log("Dry run. Run again with --apply to write these as drafts.");

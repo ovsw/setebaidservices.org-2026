@@ -2,8 +2,14 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-import { clinicCodeError, clinicCodeFromName } from "../../../shared/clinics.ts";
-import { parseCsv, planClinicImport, readClinicSheet } from "./clinics.mjs";
+import {
+  clinicCodeError,
+  clinicCodeFromName,
+  clinicMessageFromText,
+  clinicMessageLength,
+  clinicMessageText,
+} from "../../../shared/clinics.ts";
+import { isFormattedClinicMessage, parseCsv, planClinicImport, readClinicSheet } from "./clinics.mjs";
 
 const HEADER = "Clinic name,Own page (yes or no),Message for the clinic's own page";
 
@@ -71,7 +77,7 @@ test("reports each problem with its line", () => {
       "Own Page Clinic,yes,",
       ",no,",
       "Go Doctor,no,",
-      `Long Message Clinic,yes,${"x".repeat(401)}`,
+      `Long Message Clinic,yes,"${"x".repeat(600)}\n${"y".repeat(601)}"`,
     ].join("\n"),
   );
   assert.deepEqual(clinics, []);
@@ -82,9 +88,42 @@ test("reports each problem with its line", () => {
       [3, `The clinic has its own page, so "Message for the clinic's own page" is needed`],
       [4, '"Clinic name" is empty'],
       [5, "The name does not make a usable address (go-doctor): The Website already uses this name for visits without a card"],
-      [6, `"Message for the clinic's own page" has 401 characters; keep it to 400`],
+      [6, `"Message for the clinic's own page" has 1201 characters; keep it to 1200`],
     ],
   );
+});
+
+test("keeps the message's lines as paragraphs, tidying spaces and dropping empty lines", () => {
+  const { clinics, errors } = readClinicSheet(
+    `${HEADER}\nExample Clinic,yes,"  Hello,   families!\r\n\n  Bring the label.  "\n`,
+  );
+  assert.deepEqual(errors, []);
+  assert.equal(clinics[0].message, "Hello, families!\nBring the label.");
+});
+
+test("turns plain text into one paragraph a line, with stable keys", () => {
+  const blocks = clinicMessageFromText("Hello, families!\n\nBring the label.");
+  assert.deepEqual(blocks, [
+    {
+      _type: "block",
+      _key: "line1",
+      style: "normal",
+      markDefs: [],
+      children: [{ _type: "span", _key: "line1-text", text: "Hello, families!", marks: [] }],
+    },
+    {
+      _type: "block",
+      _key: "line2",
+      style: "normal",
+      markDefs: [],
+      children: [{ _type: "span", _key: "line2-text", text: "Bring the label.", marks: [] }],
+    },
+  ]);
+  assert.deepEqual(clinicMessageFromText("Hello, families!\n\nBring the label."), blocks);
+  assert.deepEqual(clinicMessageFromText("  \n "), []);
+  assert.equal(clinicMessageText(blocks), "Hello, families!\nBring the label.");
+  assert.equal(clinicMessageLength(blocks), 32);
+  assert.equal(clinicMessageLength("not rich text"), 0);
 });
 
 test("refuses two names that make the same address", () => {
@@ -129,7 +168,7 @@ test("creates a draft for a new clinic", () => {
         name: "Example Clinic",
         code: { _type: "slug", current: "example-clinic" },
         hasOwnPage: true,
-        message: "Hello",
+        message: clinicMessageFromText("Hello"),
       },
     },
   ]);
@@ -156,7 +195,12 @@ test("matches a clinic by name and keeps its code, updating its draft", () => {
     code: { _type: "slug", current: "ex-clinic" },
     hasOwnPage: false,
   };
-  const draft = { ...published, _id: "drafts.clinic-ex", hasOwnPage: true, message: "Old" };
+  const draft = {
+    ...published,
+    _id: "drafts.clinic-ex",
+    hasOwnPage: true,
+    message: clinicMessageFromText("Old"),
+  };
   const { actions } = planClinicImport({
     clinics: [clinic({ hasOwnPage: true, message: "New" })],
     existing: [published, draft],
@@ -169,8 +213,86 @@ test("matches a clinic by name and keeps its code, updating its draft", () => {
     name: "Example Clinic",
     code: { _type: "slug", current: "ex-clinic" },
     hasOwnPage: true,
-    message: "New",
+    message: clinicMessageFromText("New"),
   });
+  assert.equal(actions[0].replacesFormattedMessage, undefined);
+});
+
+// "Hello, families!" with "families" in bold and a link, then a bulleted item.
+const formattedMessage = [
+  {
+    _type: "block",
+    _key: "a1",
+    style: "normal",
+    markDefs: [{ _type: "customLink", _key: "l1", customLink: { type: "external", external: "https://example.org" } }],
+    children: [
+      { _type: "span", _key: "a1s1", text: "Hello, ", marks: [] },
+      { _type: "span", _key: "a1s2", text: "families", marks: ["strong", "l1"] },
+      { _type: "span", _key: "a1s3", text: "!", marks: [] },
+    ],
+  },
+  {
+    _type: "block",
+    _key: "b1",
+    style: "normal",
+    listItem: "bullet",
+    level: 1,
+    markDefs: [],
+    children: [{ _type: "span", _key: "b1s1", text: "Bring the label.", marks: [] }],
+  },
+];
+
+const ownPageClinic = (message) => ({
+  _id: "clinic-example-clinic",
+  _type: "clinic",
+  name: "Example Clinic",
+  code: { _type: "slug", current: "example-clinic" },
+  hasOwnPage: true,
+  message,
+});
+
+test("tells a formatted message from the import's plain paragraphs", () => {
+  assert.equal(isFormattedClinicMessage(formattedMessage), true);
+  assert.equal(isFormattedClinicMessage(clinicMessageFromText("Hello\nThere")), false);
+  assert.equal(isFormattedClinicMessage(undefined), false);
+});
+
+test("re-importing the same message keeps the plain paragraphs as they are", () => {
+  const { actions } = planClinicImport({
+    clinics: [clinic({ hasOwnPage: true, message: "Hello, families!\nBring the label." })],
+    existing: [ownPageClinic(clinicMessageFromText("Hello, families!\nBring the label."))],
+  });
+  assert.equal(actions[0].action, "unchanged");
+});
+
+test("keeps a message formatted in the Studio while its text matches the sheet", () => {
+  const { actions } = planClinicImport({
+    clinics: [clinic({ hasOwnPage: true, message: "Hello, families!\nBring the label." })],
+    existing: [ownPageClinic(formattedMessage)],
+  });
+  assert.equal(actions[0].action, "unchanged");
+  assert.deepEqual(actions[0].document.message, formattedMessage);
+  assert.equal(actions[0].replacesFormattedMessage, undefined);
+});
+
+test("replaces a formatted message whose text differs from the sheet, and says so", () => {
+  const { actions } = planClinicImport({
+    clinics: [clinic({ hasOwnPage: true, message: "Welcome, families!" })],
+    existing: [ownPageClinic(formattedMessage)],
+  });
+  assert.equal(actions[0].action, "update");
+  assert.equal(actions[0].replacesFormattedMessage, true);
+  assert.deepEqual(actions[0].document.message, clinicMessageFromText("Welcome, families!"));
+});
+
+test("an empty message in the sheet removes a formatted one, and says so", () => {
+  const { actions } = planClinicImport({
+    clinics: [clinic({ hasOwnPage: false })],
+    existing: [ownPageClinic(formattedMessage)],
+  });
+  assert.equal(actions[0].action, "update");
+  assert.equal(actions[0].replacesFormattedMessage, true);
+  assert.equal("message" in actions[0].document, false);
 });
 
 test("refuses a code that another clinic, a page or a redirect already uses", () => {

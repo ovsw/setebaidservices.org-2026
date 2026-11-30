@@ -13,7 +13,8 @@ import { isRouteSlug } from "./content-routes.ts";
 export const CLINIC_CAMPAIGN = "clinic";
 
 export const CLINIC_NAME_MAX_LENGTH = 80;
-export const CLINIC_MESSAGE_MAX_LENGTH = 400;
+/** The most characters of text in a clinic's message, all paragraphs together. */
+export const CLINIC_MESSAGE_MAX_LENGTH = 1200;
 export const CLINIC_CODE_MIN_LENGTH = 3;
 export const CLINIC_CODE_MAX_LENGTH = 40;
 
@@ -35,6 +36,63 @@ export function clinicShortAddress(code: string) {
  */
 export function clinicQrUrl(code: string) {
   return `https://${clinicShortAddress(code)}`;
+}
+
+type ClinicMessageSpan = { _type?: string; text?: unknown };
+type ClinicMessageBlock = { _type?: string; children?: ClinicMessageSpan[] | null };
+
+/** One line of plain text as the message compares it: runs of spaces count as one. */
+function plainLine(text: string) {
+  return text.replace(/\s+/g, " ").trim();
+}
+
+/**
+ * The clinic's message (rich text: paragraphs and list items) as plain text,
+ * one entry a paragraph or list item, empty ones left out. Formatting and
+ * link addresses are not part of it.
+ */
+export function clinicMessageParagraphs(message: unknown): string[] {
+  if (!Array.isArray(message)) return [];
+  return (message as ClinicMessageBlock[])
+    .map((block) =>
+      block?._type === "block" && Array.isArray(block.children)
+        ? plainLine(
+            block.children
+              .map((span) => (typeof span?.text === "string" ? span.text : ""))
+              .join(""),
+          )
+        : "",
+    )
+    .filter(Boolean);
+}
+
+/** The message's plain text, one line a paragraph. */
+export function clinicMessageText(message: unknown) {
+  return clinicMessageParagraphs(message).join("\n");
+}
+
+/** How many characters of text the message has, all paragraphs together. */
+export function clinicMessageLength(message: unknown) {
+  return clinicMessageParagraphs(message).reduce((total, text) => total + text.length, 0);
+}
+
+/**
+ * Plain text as a clinic message: one normal paragraph a non-empty line.
+ * Keys come from the line's position, so the same text always gives the
+ * same blocks.
+ */
+export function clinicMessageFromText(text: string | null | undefined) {
+  return (text ?? "")
+    .split(/\r\n|\r|\n/)
+    .map(plainLine)
+    .filter(Boolean)
+    .map((line, index) => ({
+      _type: "block" as const,
+      _key: `line${index + 1}`,
+      style: "normal" as const,
+      markDefs: [],
+      children: [{ _type: "span" as const, _key: `line${index + 1}-text`, text: line, marks: [] }],
+    }));
 }
 
 /** `Main Street Pediatrics` → `main-street-pediatrics`. */
