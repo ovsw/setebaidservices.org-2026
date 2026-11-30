@@ -5,6 +5,7 @@ export const redirectDestinationPath = groq`select(
   destinationReference->_id == "homePage" || destinationReference->_type == "homePage" => "/",
   destinationReference->_id == "blogIndex" || destinationReference->_type == "blogIndex" => "/stories",
   destinationReference->_type == "post" && defined(destinationReference->slug.current) => "/stories/" + array::join(string::split(destinationReference->slug.current, "/")[@ != ""], "/"),
+  destinationReference->_type == "newsletter" && defined(destinationReference->slug.current) => "/newsletter/" + array::join(string::split(destinationReference->slug.current, "/")[@ != ""], "/"),
   destinationReference->_type == "category" && defined(destinationReference->slug.current) => "/stories/category/" + array::join(string::split(destinationReference->slug.current, "/")[@ != ""], "/"),
   destinationReference->_type == "page" && defined(destinationReference->slug.current) => "/" + array::join(string::split(destinationReference->slug.current, "/")[@ != ""], "/")
 )`;

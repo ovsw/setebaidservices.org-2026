@@ -11,7 +11,11 @@ import {
   sectionThemeClass,
   type SectionTheme,
 } from "@/components/blocks/section-theme";
-import { postPath } from "@/lib/routes";
+import { newsletterPath, postPath } from "@/lib/routes";
+import {
+  NewsletterPdfButton,
+  newsletterPdfLink,
+} from "@/components/newsletter-pdf";
 import {
   createPostBodyModel,
   getPostReadTime,
@@ -26,7 +30,24 @@ import RichTextContent from "@/components/rich-text-content";
 import { cn } from "@/lib/utils";
 import { dataset, projectId } from "@/sanity/lib/env";
 import type { DynamicFetchOptions } from "@/sanity/lib/live";
-import type { PAGE_QUERY_RESULT, POST_QUERY_RESULT } from "@/sanity.types";
+import type {
+  NEWSLETTER_QUERY_RESULT,
+  PAGE_QUERY_RESULT,
+  POST_QUERY_RESULT,
+} from "@/sanity.types";
+
+/** A newsletter's issue date (YYYY-MM-DD), as "November 30, 2026". */
+function formatIssueDate(value?: string | null) {
+  const date = value ? new Date(`${stegaClean(value)}T00:00:00Z`) : null;
+  return date && !Number.isNaN(date.getTime())
+    ? date.toLocaleDateString("en-US", {
+        day: "numeric",
+        month: "long",
+        timeZone: "UTC",
+        year: "numeric",
+      })
+    : null;
+}
 
 function PageContent({
   clinicNote,
@@ -35,17 +56,26 @@ function PageContent({
   stega,
 }: {
   clinicNote?: ClinicNote;
-  page: NonNullable<PAGE_QUERY_RESULT>;
+  page: NonNullable<PAGE_QUERY_RESULT | NEWSLETTER_QUERY_RESULT>;
   perspective: DynamicFetchOptions["perspective"];
   stega: boolean;
 }) {
   const blocks = page.blocks ?? [];
+  const isNewsletter = page._type === "newsletter";
+  const canonicalPath = isNewsletter
+    ? newsletterPath(stegaClean(page.slug)) ?? "/newsletter"
+    : `/${page.slug}`;
+  // A newsletter offers its PDF in the opening Inner Hero, or else in the
+  // title header, which it then always shows.
+  const newsletterPdf = isNewsletter ? newsletterPdfLink(page.pdf) : undefined;
+  const issueDate = isNewsletter ? formatIssueDate(page.issueDate) : null;
   // The Donate page and the pages under it ask for gifts: there the main
   // action of every button list is marigold.
-  const isGivingPage = /^\/*donate(\/|$)/.test(stegaClean(page.slug) ?? "");
+  const isGivingPage =
+    !isNewsletter && /^\/*donate(\/|$)/.test(stegaClean(page.slug) ?? "");
   const needsTitleHeader =
     blocks[0]?._type !== "innerHero" &&
-    blocks[0]?._type !== "homeHero" &&
+    (isNewsletter || blocks[0]?._type !== "homeHero") &&
     stegaClean(page.title)?.trim();
   const firstBlock = blocks[0];
   const firstBackground =
@@ -53,14 +83,14 @@ function PageContent({
       ? (stegaClean(firstBlock.background) as SectionTheme | null | undefined)
       : undefined;
   const rootDataAttribute = stega
-    ? (path: "description" | "title") =>
+    ? (path: "description" | "issueDate" | "title") =>
         createDataAttribute({
           baseUrl: process.env.NEXT_PUBLIC_STUDIO_URL || "http://localhost:3333",
           dataset,
           id: page._id,
           path,
           projectId,
-          type: "page",
+          type: page._type,
         }).toString()
     : undefined;
 
@@ -69,7 +99,7 @@ function PageContent({
       <BreadcrumbJsonLd
         items={[
           { name: "Home", path: "/" },
-          { name: page.title || "Page", path: `/${page.slug}` },
+          { name: page.title || "Page", path: canonicalPath },
         ]}
         siteUrl={siteUrl}
       />
@@ -82,6 +112,14 @@ function PageContent({
         <header className={`${sectionThemeClass(firstBackground)} pt-(--section-pad)`}>
           <div className="container-content">
             <div className="mx-auto max-w-[70ch]">
+              {issueDate ? (
+                <p
+                  className="text-eyebrow mb-4 text-ink-soft"
+                  data-sanity={rootDataAttribute?.("issueDate")}
+                >
+                  {issueDate}
+                </p>
+              ) : null}
               <h1
                 className="text-display-page text-balance"
                 data-sanity={rootDataAttribute?.("title")}
@@ -96,6 +134,11 @@ function PageContent({
                   {page.description}
                 </p>
               ) : null}
+              {newsletterPdf ? (
+                <div className="mt-8">
+                  <NewsletterPdfButton pdf={newsletterPdf} />
+                </div>
+              ) : null}
             </div>
           </div>
         </header>
@@ -104,7 +147,9 @@ function PageContent({
         blocks={blocks}
         clinicNote={clinicNote}
         documentId={page._id}
+        documentType={page._type}
         giving={isGivingPage}
+        newsletterPdf={newsletterPdf}
         perspective={perspective}
         stega={stega}
       />
@@ -264,7 +309,9 @@ export function RootContentView({
   blogPostSettings?: BlogPostSidebar | null;
   /** A clinic's own page: its name and message, shown in the opening hero. */
   clinicNote?: ClinicNote;
-  content: NonNullable<PAGE_QUERY_RESULT | POST_QUERY_RESULT>;
+  content: NonNullable<
+    PAGE_QUERY_RESULT | NEWSLETTER_QUERY_RESULT | POST_QUERY_RESULT
+  >;
   perspective: DynamicFetchOptions["perspective"];
   stega: boolean;
 }) {

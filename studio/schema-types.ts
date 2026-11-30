@@ -1,6 +1,7 @@
 // documents
 import page from "./schemas/documents/page";
 import post from "./schemas/documents/post";
+import newsletter from "./schemas/documents/newsletter";
 import author from "./schemas/documents/author";
 import category from "./schemas/documents/category";
 import faq from "./schemas/documents/faq";
@@ -80,6 +81,7 @@ export const schemaTypes = [
   // documents
   page,
   post,
+  newsletter,
   author,
   category,
   faq,

@@ -4,6 +4,7 @@ export {
   isPageSlug,
   isReservedPagePath,
   isRouteSlug,
+  newsletterPath,
   normalizePublicPath,
   pagePath,
   postPath,

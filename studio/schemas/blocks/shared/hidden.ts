@@ -7,6 +7,7 @@ export const hideableDocumentTypes = new Set([
   "post",
   "category",
   "blogIndex",
+  "newsletter",
 ]);
 
 /**

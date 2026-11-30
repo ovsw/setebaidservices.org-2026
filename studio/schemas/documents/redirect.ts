@@ -51,6 +51,7 @@ export default defineType({
         { type: "homePage" },
         { type: "page" },
         { type: "post" },
+        { type: "newsletter" },
         { type: "category" },
         { type: "blogIndex" },
       ],

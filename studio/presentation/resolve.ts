@@ -113,6 +113,20 @@ export const resolve: PresentationPluginOptions["resolve"] = {
         ],
       }),
     }),
+    newsletter: defineLocations({
+      select: {
+        title: "title",
+        slug: "slug.current",
+      },
+      resolve: (doc) => {
+        const href = getPresentationPath("newsletter", doc?.slug);
+        return {
+          locations: href
+            ? [{ title: doc?.title || "Untitled newsletter", href }]
+            : [],
+        };
+      },
+    }),
     category: defineLocations({
       select: {
         title: "title",
@@ -157,6 +171,10 @@ export const resolve: PresentationPluginOptions["resolve"] = {
     {
       route: "/stories/:slug",
       filter: `_type == 'post' && ${ROOT_SLUG_FILTER}`,
+    },
+    {
+      route: "/newsletter/:slug",
+      filter: `_type == 'newsletter' && ${ROOT_SLUG_FILTER}`,
     },
     {
       // A /go/ address is a page when one has that slug, as on the Website

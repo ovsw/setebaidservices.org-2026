@@ -19,7 +19,13 @@ export async function uniqueRoutedSlug(
   const documentId = context.document?._id;
   const documentType = context.document?._type;
   if (!current || !documentId) return true;
-  if (documentType !== "page" && documentType !== "post") return true;
+  if (
+    documentType !== "page" &&
+    documentType !== "post" &&
+    documentType !== "newsletter"
+  ) {
+    return true;
+  }
 
   const route = routedDocumentPath(documentType, current);
   const hasValidSlug = documentType === "page"
