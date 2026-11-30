@@ -15,6 +15,15 @@ export const CLINIC_SETTINGS_ID = "clinicSettings";
  */
 export const DEFAULT_CLINIC_GENERAL_PAGE_PATH = "/go/doctor";
 
+/** Who signs Setebaid's note on a clinic's own page when the settings say nothing. */
+export const DEFAULT_CLINIC_MESSAGE_SIGNATURE = "The Setebaid team";
+export const CLINIC_MESSAGE_SIGNATURE_MAX_LENGTH = 40;
+
+/** The signature under a clinic's message: the settings' text, else the standard one. */
+export function clinicMessageSignature(signature: string | null | undefined) {
+  return signature?.trim() || DEFAULT_CLINIC_MESSAGE_SIGNATURE;
+}
+
 /** The general page's slug when the settings document is first created. */
 export const DEFAULT_CLINIC_GENERAL_PAGE_SLUG = DEFAULT_CLINIC_GENERAL_PAGE_PATH.slice(1);
 

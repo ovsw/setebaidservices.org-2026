@@ -48,11 +48,11 @@ export async function generateStaticParams() {
 
 async function readClinicPage(code: string, options: DynamicFetchOptions) {
   if (clinicCodeError(code)) return null;
-  const { clinic, generalPageSlug } = await fetchClinicPage(code, options);
+  const { clinic, generalPageSlug, messageSignature } = await fetchClinicPage(code, options);
   if (!clinic?.name) return null;
   const path = clinicGeneralPagePath(generalPageSlug);
   const page = await fetchSanityPageBySlug({ slug: path.slice(1), ...options });
-  return page ? { clinic, page, path } : null;
+  return page ? { clinic, messageSignature, page, path } : null;
 }
 
 export async function generateMetadata(props: {
@@ -100,10 +100,25 @@ async function ClinicPage({
   // link), so the public branch says so explicitly.
   if (isPublic) notFoundIfHidden(found.page);
 
+  const clinicNote = {
+    name: found.clinic.name!,
+    message: found.clinic.message,
+    signature: found.messageSignature,
+  };
+  // The hero carries the clinic's name and message. A general page that
+  // opens with another section gets them in a band above it.
+  const opensWithHero =
+    found.page._type === "page" && found.page.blocks?.[0]?._type === "homeHero";
+
   return (
     <>
-      <ClinicWelcome name={found.clinic.name!} message={found.clinic.message} />
-      <RootContentView content={found.page} perspective={perspective} stega={stega} />
+      {opensWithHero ? null : <ClinicWelcome {...clinicNote} />}
+      <RootContentView
+        clinicNote={opensWithHero ? clinicNote : undefined}
+        content={found.page}
+        perspective={perspective}
+        stega={stega}
+      />
     </>
   );
 }

@@ -7,6 +7,8 @@ import {
   DEFAULT_CLINIC_GENERAL_PAGE_PATH,
   DEFAULT_CLINIC_GENERAL_PAGE_SLUG,
   type ClinicLabelCamp,
+  CLINIC_MESSAGE_SIGNATURE_MAX_LENGTH,
+  DEFAULT_CLINIC_MESSAGE_SIGNATURE,
 } from "../../../shared/clinic-settings.ts";
 
 const LIMITS = CLINIC_LABEL_MAX_LENGTHS;
@@ -158,6 +160,18 @@ export default defineType({
       rows: 2,
     }),
     defineField({
+      name: "messageSignature",
+      title: "Signature under a clinic's message",
+      type: "string",
+      group: "website",
+      description:
+        "Who signs the note at the top of a clinic's own page. It shows in handwriting under " +
+        `the message. At most ${CLINIC_MESSAGE_SIGNATURE_MAX_LENGTH} characters. Leave it empty to use ` +
+        `"${DEFAULT_CLINIC_MESSAGE_SIGNATURE}".`,
+      placeholder: `e.g. ${DEFAULT_CLINIC_MESSAGE_SIGNATURE}`,
+      validation: (Rule) => Rule.max(CLINIC_MESSAGE_SIGNATURE_MAX_LENGTH),
+    }),
+    defineField({
       name: "generalPage",
       title: "General page for clinics",
       type: "reference",
@@ -181,6 +195,7 @@ export default defineType({
       .catch(() => null);
     return {
       ...structuredClone(DEFAULTS),
+      messageSignature: DEFAULT_CLINIC_MESSAGE_SIGNATURE,
       ...(pageId ? { generalPage: { _type: "reference", _ref: pageId } } : {}),
     };
   },

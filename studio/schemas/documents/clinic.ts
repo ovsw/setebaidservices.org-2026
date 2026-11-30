@@ -66,7 +66,8 @@ export default defineType({
       title: "Message for the clinic's own page",
       type: "array",
       description:
-        "Shown under the clinic's name at the top of its own page. It can use bold, italics, " +
+        "Setebaid's note to this clinic's families, written as Setebaid speaking. It shows in a " +
+        "card at the top of the clinic's page, signed \"The Setebaid team\". It can use bold, italics, " +
         `links and lists. At most ${CLINIC_MESSAGE_MAX_LENGTH.toLocaleString("en-US")} characters.`,
       // Paragraphs only: no headings, quotes or images, because the message
       // sits under the clinic's name, the band's only heading.

@@ -35,7 +35,8 @@ export const CLINIC_PAGE_QUERY = groq`{
       ${simpleRichTextQuery}
     }
   },
-  "generalPageSlug": ${CLINIC_GENERAL_PAGE_SLUG}
+  "generalPageSlug": ${CLINIC_GENERAL_PAGE_SLUG},
+  "messageSignature": *[_id == "clinicSettings"][0].messageSignature
 }`;
 
 export const CLINIC_PAGE_CODES_QUERY = groq`
