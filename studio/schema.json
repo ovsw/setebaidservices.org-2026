@@ -7478,6 +7478,23 @@
         },
         "optional": true
       },
+      "utmMedium": {
+        "type": "objectAttribute",
+        "value": {
+          "type": "union",
+          "of": [
+            {
+              "type": "string",
+              "value": "qr-card"
+            },
+            {
+              "type": "string",
+              "value": "email"
+            }
+          ]
+        },
+        "optional": true
+      },
       "utmCampaign": {
         "type": "objectAttribute",
         "value": {

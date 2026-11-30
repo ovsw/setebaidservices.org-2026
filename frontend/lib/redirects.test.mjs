@@ -128,6 +128,41 @@ test("tags QR redirects and always makes them temporary", () => {
   );
 });
 
+test("tags an email link with medium email, and rejects an unknown medium", () => {
+  assert.deepEqual(
+    compileNextRedirects([
+      {
+        source: { current: "/go/year-end" },
+        destination: "/donate/give",
+        utmSource: "email-appeal",
+        utmMedium: "email",
+        utmCampaign: "year-end-2026",
+      },
+    ]),
+    [
+      {
+        source: "/go/year-end",
+        destination:
+          "/donate/give?utm_source=email-appeal&utm_medium=email&utm_campaign=year-end-2026",
+        statusCode: 302,
+      },
+    ],
+  );
+  assert.throws(
+    () =>
+      compileNextRedirects([
+        {
+          source: { current: "/go/year-end" },
+          destination: "/donate/give",
+          utmSource: "email-appeal",
+          utmMedium: "banner",
+          utmCampaign: "year-end-2026",
+        },
+      ]),
+    /unknown medium/,
+  );
+});
+
 test("rejects invalid QR tags and QR sources outside /go/", () => {
   for (const tags of [
     { utmSource: "Chop Nurses", utmCampaign: "fall-2026" },

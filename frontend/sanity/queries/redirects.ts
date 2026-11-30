@@ -21,6 +21,7 @@ export const REDIRECTS_QUERY = defineQuery(/* groq */ `
     ),
     permanent,
     utmSource,
+    utmMedium,
     utmCampaign
   }
 `);
