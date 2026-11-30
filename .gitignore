@@ -65,3 +65,6 @@ studio/backups/
 scripts/__pycache__/
 
 /.worktree-dev.log
+
+# printed clinic label sheets (pnpm clinics:labels)
+/labels/

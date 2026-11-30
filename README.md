@@ -60,6 +60,8 @@ pnpm setup:sanity-cors
 pnpm page-builder:new <name>
 pnpm page:text <slug>
 pnpm sanity:query '<groq>' ['<json params>']
+pnpm clinics:import <file.csv> [--apply]
+pnpm clinics:labels [--drafts] [--code <code,code>] [--csv <file.csv>]
 pnpm sync:main
 pnpm merge:refs <ref>...
 pnpm verify
@@ -89,6 +91,11 @@ GROQ projection, and React renderer. Use `--scope content|general|home`,
 
 `pnpm page:text <slug>` prints a page's text, and `pnpm sanity:query` prints
 the result of a GROQ query as JSON, drafts included.
+
+`pnpm clinics:import` turns the clinic spreadsheet (`docs/clinics/`) into
+draft clinic redirects, matched by code; it is a dry run without `--apply`.
+`pnpm clinics:labels` writes the printable QR label sheet into `labels/`.
+See `docs/adr/0004-a-clinic-is-a-qr-redirect.md`.
 
 `pnpm sync:main` and `pnpm merge:refs` support code development and regenerate
 Sanity types while merging branches. Content-only work needs neither.

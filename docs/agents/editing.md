@@ -202,7 +202,14 @@ Section library:
 - **Redirects** (`redirect`): the QR codes on printed event labels go through
   the `/go/...` addresses and redirects. One wrong change breaks a printed
   code. Any change to a redirect, or to the slug of a `/go/` page, goes to
-  Ovi.
+  Ovi. Clinics (Studio "Clinics") are redirects too. When Setebaid sends the
+  filled clinic spreadsheet (template and office note in `docs/clinics/`):
+  run `pnpm clinics:import <file.csv>` (a dry run), send the office its
+  errors by line, then `pnpm clinics:import <file.csv> --apply`, which writes
+  drafts only, and `pnpm page:check redirect-clinic-<code>` for each. A
+  clinic's address works only once its draft is published: that is Ovi's
+  call. `pnpm clinics:labels` then writes the print sheet into `labels/`
+  (`--drafts` to proof unpublished ones, `--csv <file.csv>` before import).
 - **FAQ topics** (`faqCategory`): the structure the questions hang on. Ask
   Ovi.
 - **Legal pages** (`/privacy-policy`, `/terms-of-use`, `/cookie-policy`,

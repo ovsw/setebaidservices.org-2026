@@ -12,6 +12,8 @@ project `o36mi5w4`, dataset `production`. The schemas live in
 - `post` owns `/stories/<slug>/`.
 - `category` owns `/stories/category/<slug>/`.
 - `redirect` maps an old path to routed content or an external URL.
+  A redirect with a `clinic` object is a clinic's QR label address
+  (see `docs/adr/0004-a-clinic-is-a-qr-redirect.md`).
 
 ## Shared content
 

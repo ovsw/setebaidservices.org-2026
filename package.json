@@ -23,6 +23,8 @@
     "legacy:page": "pnpm --dir studio legacy:page",
     "setup:sanity-cors": "node --env-file=studio/.env.local --env-file=studio/.env.production scripts/setup-sanity-cors.mjs",
     "setup:qr": "bash scripts/setup-qr-mechanism.sh",
+    "clinics:import": "pnpm --dir studio clinics:import",
+    "clinics:labels": "pnpm --dir studio clinics:labels",
     "db:migrate": "pnpm --dir frontend db:migrate",
     "form-emails": "pnpm --dir frontend form-emails",
     "trigger:deploy": "pnpm --dir frontend trigger:deploy",

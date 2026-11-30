@@ -15,6 +15,7 @@ import {
   House,
   TrendingUpDown,
   PanelRight,
+  Stethoscope,
 } from "lucide-react";
 import type { StructureResolver } from "sanity/structure";
 
@@ -162,6 +163,18 @@ export const structure: StructureResolver = (S) =>
           S.documentTypeList("redirect")
             .title("Redirects")
             .defaultOrdering([{ field: "source.current", direction: "asc" }])
+        ),
+      // A clinic is a QR redirect with a clinic name, so it keeps the
+      // redirect's rebuild-on-publish and the dashboard's per-Source row.
+      S.listItem()
+        .title("Clinics")
+        .icon(Stethoscope)
+        .child(
+          S.documentList()
+            .title("Clinics")
+            .schemaType("redirect")
+            .filter('_type == "redirect" && defined(clinic.name)')
+            .defaultOrdering([{ field: "clinic.name", direction: "asc" }])
         ),
       S.divider(),
       S.listItem()

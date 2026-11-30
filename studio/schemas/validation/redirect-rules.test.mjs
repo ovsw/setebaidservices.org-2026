@@ -146,6 +146,27 @@ test("accepts a QR redirect with a source name and campaign tag", () => {
   );
 });
 
+test("a clinic is a QR redirect from /go/ and its code", () => {
+  const routes = [{ path: "/go/doctor", type: "page" }];
+  const clinic = {
+    source: "/go/example-clinic",
+    destination: "/go/doctor",
+    utmSource: "example-clinic",
+    utmCampaign: "clinic-labels",
+    clinic: { name: "Example Clinic" },
+  };
+  assert.deepEqual(issues(clinic, [], routes), { errors: {} });
+  assert.match(
+    issues({ ...clinic, source: "/go/other" }, [], routes).errors.source,
+    /must be \/go\/example-clinic/,
+  );
+  assert.match(
+    issues({ ...clinic, utmSource: undefined, utmCampaign: undefined }, [], routes).errors
+      .utmSource,
+    /A clinic needs a source name/,
+  );
+});
+
 test("rejects invalid or duplicate QR tags and QR sources outside /go/", () => {
   const routes = [{ path: "/target", type: "page" }];
   const qr = { destination: "/target", utmSource: "chop", utmCampaign: "fall" };

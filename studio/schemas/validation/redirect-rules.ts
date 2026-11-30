@@ -17,6 +17,7 @@ export type RedirectRecord = {
   status?: string;
   utmCampaign?: string;
   utmSource?: string;
+  clinic?: { name?: string };
 };
 
 type LiveRoute = {
@@ -214,6 +215,14 @@ export function getRedirectValidationIssues({
     if (!utmCampaign) errors.utmCampaign = "A QR redirect needs a campaign tag";
     if (source && !source.startsWith("/go/") && !errors.source) {
       errors.source = "A QR redirect's source must start with /go/";
+    }
+  }
+  // A clinic's label prints /go/<code>, and its Source is that code.
+  if (current.clinic) {
+    if (!utmSource) {
+      errors.utmSource = "A clinic needs a source name: its code, for example main-street-peds";
+    } else if (source && source !== `/go/${utmSource}` && !errors.source) {
+      errors.source = `A clinic's source must be /go/${utmSource}, its code`;
     }
   }
   if (utmCampaign) {

@@ -18,6 +18,8 @@
     "sanity:query": "node --env-file=.env.local scripts/query.mjs",
     "page:check": "node --env-file=.env.local scripts/check-document.mjs",
     "page:seed": "node --env-file=.env.local scripts/seed-page-draft.mjs",
+    "clinics:import": "node --env-file=.env.local scripts/import-clinics.mjs",
+    "clinics:labels": "node --env-file=.env.local scripts/print-clinic-labels.mjs",
     "raster:sync": "node --env-file=.env.local scripts/sync-raster-descriptions.mjs"
   },
   "dependencies": {
@@ -49,6 +51,7 @@
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",
     "eslint": "^9.39.2",
+    "qrcode-generator": "2.0.4",
     "typescript": "^6.0.3"
   }
 }
