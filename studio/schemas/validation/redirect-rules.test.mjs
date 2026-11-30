@@ -192,3 +192,18 @@ test("rejects invalid or duplicate QR tags and QR sources outside /go/", () => {
     /Add a source name/,
   );
 });
+
+test("refuses a clinic's address and code for a redirect", () => {
+  const routes = [{ path: "/target", type: "page" }];
+  const clinicCodes = ["example-clinic"];
+  const check = (current) =>
+    getRedirectValidationIssues({ current, redirects: [], liveRoutes: routes, clinicCodes }).errors;
+
+  assert.match(check({ source: "/go/example-clinic", destination: "/target" }).source, /A clinic already uses/);
+  assert.match(
+    check({ source: "/go/fair", destination: "/target", utmSource: "example-clinic", utmCampaign: "fall" })
+      .utmSource,
+    /A clinic already uses this source name/,
+  );
+  assert.deepEqual(check({ source: "/go/example-clinic/x", destination: "/target" }), {});
+});

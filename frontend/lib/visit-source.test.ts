@@ -71,6 +71,18 @@ describe("resolveVisitSource", () => {
     expect(resolved.qrScan).toBe(true);
   });
 
+  it("does not count the same scan again when it lands again in the tab", () => {
+    const landing = at(
+      "/go/example-clinic?utm_source=example-clinic&utm_medium=qr-card&utm_campaign=clinic",
+    );
+    const first = resolveVisitSource(landing, null);
+    const reload = resolveVisitSource(landing, first.visit);
+
+    expect(first.qrScan).toBe(true);
+    expect(reload.visit).toEqual(first.visit);
+    expect(reload.qrScan).toBe(false);
+  });
+
   it("names an unreadable source unknown and drops unreadable tags", () => {
     const resolved = resolveVisitSource(
       at("/?utm_source=%3Cscript%3E&utm_medium=qr-card&utm_campaign=Fall%202026"),

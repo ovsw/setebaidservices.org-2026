@@ -47,6 +47,7 @@ import ParentsGuideForm from "@/components/blocks/parents-guide-form";
 import { dataset, projectId } from "@/sanity/lib/env";
 import type { BlogListing } from "@/lib/blog-index";
 import type { PageButtonContext } from "@/components/blocks/section-parts";
+import type { ClinicNote } from "@/components/clinic-welcome";
 
 type BlockEditingProps = {
   dataAttribute?: (path: string) => string | undefined;
@@ -66,6 +67,7 @@ type BlockPageContextProps = PageButtonContext;
 /** Page data a route hands to one section type. */
 type BlockPageDataProps = {
   blogListing?: BlogListing;
+  clinicNote?: ClinicNote;
 };
 
 const serverFieldEditingBlockTypes = new Set<Block["_type"]>([
@@ -154,6 +156,7 @@ const componentMap: Partial<{
 export default function Blocks({
   blocks,
   blogListing,
+  clinicNote,
   documentId,
   documentType = "page",
   giving = false,
@@ -162,6 +165,8 @@ export default function Blocks({
   blocks: Block[];
   /** The Blog page's post list, rendered by its Latest Posts section. */
   blogListing?: BlogListing;
+  /** A clinic's own page: its name and message, shown in the opening hero. */
+  clinicNote?: ClinicNote;
   documentId: string;
   documentType?: "blogIndex" | "blogPostSettings" | "homePage" | "page";
   /** A giving page, under /donate. */
@@ -254,7 +259,11 @@ export default function Blocks({
               ? { dataAttribute }
               : {};
         const pageDataProps: BlockPageDataProps =
-          block._type === "latestArticles" && blogListing ? { blogListing } : {};
+          block._type === "latestArticles" && blogListing
+            ? { blogListing }
+            : block._type === "homeHero" && index === 0 && clinicNote
+              ? { clinicNote }
+              : {};
 
         return (
           // Presentation's overlay sets `cursor: move` on a section it can

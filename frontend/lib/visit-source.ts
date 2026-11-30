@@ -59,7 +59,8 @@ function withoutTags(url: URL) {
 }
 
 /**
- * Decide the Source for a page load. A tagged landing always wins; otherwise
+ * Decide the Source for a page load. A tagged landing always wins (it counts
+ * as a QR scan once per tab and card); otherwise
  * the tab keeps the Source it already has; a first untagged visit gets the
  * `/go` page's own name, or `direct`.
  */
@@ -77,7 +78,10 @@ export function resolveVisitSource(
     if (medium) visit.medium = medium;
     const campaign = readTag(url.searchParams, "utm_campaign");
     if (campaign) visit.campaign = campaign;
-    return { visit, cleanedPath, qrScan: medium === QR_MEDIUM };
+    // The same scan landing again in the same tab is a reload, not a new
+    // scan: a clinic's own page is tagged again on every load of its address.
+    const repeated = stored?.source === visit.source && stored.medium === medium;
+    return { visit, cleanedPath, qrScan: medium === QR_MEDIUM && !repeated };
   }
 
   return {

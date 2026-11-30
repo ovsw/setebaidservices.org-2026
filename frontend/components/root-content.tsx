@@ -1,5 +1,6 @@
 import { createDataAttribute, stegaClean } from "next-sanity";
 import Blocks from "@/components/blocks";
+import type { ClinicNote } from "@/components/clinic-welcome";
 import BlogPostingJsonLd from "@/components/blog-posting-json-ld";
 import BreadcrumbJsonLd from "@/components/breadcrumb-json-ld";
 import FaqPageJsonLd from "@/components/faq-json-ld";
@@ -28,10 +29,12 @@ import type { DynamicFetchOptions } from "@/sanity/lib/live";
 import type { PAGE_QUERY_RESULT, POST_QUERY_RESULT } from "@/sanity.types";
 
 function PageContent({
+  clinicNote,
   page,
   perspective,
   stega,
 }: {
+  clinicNote?: ClinicNote;
   page: NonNullable<PAGE_QUERY_RESULT>;
   perspective: DynamicFetchOptions["perspective"];
   stega: boolean;
@@ -99,6 +102,7 @@ function PageContent({
       ) : null}
       <Blocks
         blocks={blocks}
+        clinicNote={clinicNote}
         documentId={page._id}
         giving={isGivingPage}
         perspective={perspective}
@@ -252,11 +256,14 @@ function PostContent({
 
 export function RootContentView({
   blogPostSettings = null,
+  clinicNote,
   content,
   perspective,
   stega,
 }: {
   blogPostSettings?: BlogPostSidebar | null;
+  /** A clinic's own page: its name and message, shown in the opening hero. */
+  clinicNote?: ClinicNote;
   content: NonNullable<PAGE_QUERY_RESULT | POST_QUERY_RESULT>;
   perspective: DynamicFetchOptions["perspective"];
   stega: boolean;
@@ -269,6 +276,11 @@ export function RootContentView({
       stega={stega}
     />
   ) : (
-    <PageContent page={content} perspective={perspective} stega={stega} />
+    <PageContent
+      clinicNote={clinicNote}
+      page={content}
+      perspective={perspective}
+      stega={stega}
+    />
   );
 }

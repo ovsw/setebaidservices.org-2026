@@ -1,4 +1,10 @@
+import { cookies, draftMode } from "next/headers";
 import { defineEnableDraftMode } from "next-sanity/draft-mode";
+import {
+  DRAFT_MODE_COOKIE,
+  DRAFT_MODE_SIGNATURE_COOKIE,
+  signDraftModeCookie,
+} from "@/lib/draft-mode-signature";
 import { client } from "@/sanity/lib/client";
 import { token } from "@/sanity/lib/token";
 
@@ -25,5 +31,33 @@ const draftModeHandler = token
 export async function GET(request: Request) {
   const headers = new Headers(request.headers);
   headers.delete("sec-fetch-dest");
-  return draftModeHandler.GET(new Request(request.url, { headers }));
+  try {
+    return await draftModeHandler.GET(new Request(request.url, { headers }));
+  } finally {
+    // The handler ends with a redirect, which Next throws; cookies set here
+    // still go out with it.
+    await signDraftModeSession();
+  }
+}
+
+/**
+ * Once draft mode is on, signs its cookie so the proxy can recognise the
+ * session (lib/draft-mode-signature.ts). Same attributes as the draft-mode
+ * cookie, which this route keeps unpartitioned.
+ */
+async function signDraftModeSession() {
+  if (!(await draftMode()).isEnabled) return;
+  const jar = await cookies();
+  const value = jar.get(DRAFT_MODE_COOKIE)?.value;
+  const signature = value ? await signDraftModeCookie(value) : null;
+  if (!signature) return;
+  const isSecure = process.env.NODE_ENV === "production";
+  jar.set({
+    name: DRAFT_MODE_SIGNATURE_COOKIE,
+    value: signature,
+    httpOnly: true,
+    path: "/",
+    secure: isSecure,
+    sameSite: isSecure ? "none" : "lax",
+  });
 }

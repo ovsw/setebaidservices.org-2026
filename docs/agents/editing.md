@@ -121,6 +121,54 @@ settings".
 - To take a person off the page, remove the reference from the section's
   `members` list. Do not change the person's document for that.
 
+## Clinics
+
+- A clinic (`clinic`, Studio "Clinics",
+  https://setebaid.sanity.studio/structure/clinics) is a doctor's office that
+  hands out Camp Setebaid labels. It has `name`, `code` (its address is
+  setebaidservices.org/go/<code>; made from the name), `hasOwnPage` ("This
+  clinic has its own page", off by default) and `message` (the message on
+  its own page, needed only when `hasOwnPage` is on). `message` is rich
+  text: normal paragraphs with bold, italics, links (`customLink`, as in
+  every other rich text) and bulleted or numbered lists; no headings,
+  quotes or images; at most 1,200 characters of text. Clinic names are
+  public; never put patient or staff details in a clinic.
+- When the office sends the filled clinic spreadsheet (template and their
+  note in `docs/clinics/`), run from the repository root
+  `pnpm clinics:import <file.csv>`. It is a dry run: send the office each
+  error with its line, and let them fix the sheet. When it is clean, run
+  `pnpm clinics:import <file.csv> --apply`. It writes drafts only, matched by
+  clinic name, so running it again changes nothing. The sheet's message is
+  plain text; each line becomes a paragraph. A message formatted later in
+  the Studio is kept while its text matches the sheet; when it does not, the
+  dry run says the row replaces a formatted message. Ask the office before
+  applying such a row. Then run
+  `pnpm page:check clinic-<code>` for each id it prints.
+- Publishing a clinic makes its address work. Publish only when the client
+  or Ovi asks; do not publish the imported drafts on your own.
+- Never change the `code` of a published clinic: its printed labels keep the
+  old address. Changing the name, the message or "This clinic has its own
+  page" is safe at any time; the QR code stays the same.
+- The QR code and the label sheet are on the clinic itself: open the clinic
+  in Clinics, and under "Short code for its address" are its QR code and the
+  buttons "Download QR code (PNG)" and "Download label sheet (PDF)" (one page,
+  six labels; print at 100%, "Actual size"). Send the client the link to the
+  clinic and tell them to press the button they need.
+- To show an editor a clinic's preview, send
+  `https://setebaid.sanity.studio/presentation?preview=%2Fgo%2F<code>` (or
+  tell them to press "Open in Presentation" on the clinic). It shows the
+  clinic's drafts, published or not: its own page, or, without one, the
+  general page for clinics.
+- A clinic without its own page sends families to the general page for
+  clinics, `/go/doctor` unless Clinic settings names another. Changing that
+  page changes every clinic page, so any change to it goes to Ovi.
+- The wording on the labels (season, camps, dates, the line beside the QR
+  code) is changed in Studio "Clinics", "Clinic settings", tab "Label wording", not on
+  each clinic.
+- The general page for clinics is changed in Studio "Clinics", "Clinic settings", tab
+  "Website", field "General page for clinics". Publish Clinic settings for
+  either change to take effect.
+
 ## Pages and sections
 
 - A page's path is `/` plus its `slug.current`. A slug can have a slash, for
@@ -202,7 +250,7 @@ Section library:
 - **Redirects** (`redirect`): the QR codes on printed event labels go through
   the `/go/...` addresses and redirects. One wrong change breaks a printed
   code. Any change to a redirect, or to the slug of a `/go/` page, goes to
-  Ovi.
+  Ovi. A clinic's address is a `/go/` address too (see Clinics).
 - **FAQ topics** (`faqCategory`): the structure the questions hang on. Ask
   Ovi.
 - **Legal pages** (`/privacy-policy`, `/terms-of-use`, `/cookie-policy`,

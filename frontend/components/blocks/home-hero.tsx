@@ -1,4 +1,5 @@
 import HomeHeroVideoLightbox from "@/components/blocks/home-hero-video-lightbox";
+import { ClinicHeroNote, type ClinicNote } from "@/components/clinic-welcome";
 import { cn } from "@/lib/utils";
 import type { HOME_PAGE_QUERY_RESULT, PAGE_QUERY_RESULT } from "@/sanity.types";
 import { stegaClean } from "next-sanity";
@@ -20,6 +21,8 @@ type PageBlock =
 
 type HomeHeroProps = Extract<PageBlock, { _type: "homeHero" }> &
   PageButtonContext & {
+    /** On a clinic's own page: the clinic that sent the family here. */
+    clinicNote?: ClinicNote;
     dataAttribute?: DataAttribute;
   };
 
@@ -33,6 +36,7 @@ export default function HomeHero({
   _key,
   body,
   buttons,
+  clinicNote,
   dataAttribute,
   filmButton,
   giving,
@@ -65,7 +69,14 @@ export default function HomeHero({
           headline joins the text column, vertically centred on the photo. */}
       <div className="container-content grid items-center gap-x-12 gap-y-6 [grid-template-areas:'head'_'text'_'media'] md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:[grid-template-areas:'head_head'_'text_media'] lg:grid-cols-[minmax(0,11fr)_minmax(0,9fr)] lg:grid-rows-[1fr_auto_auto_1fr] lg:gap-x-16 lg:[grid-template-areas:'._media'_'head_media'_'text_media'_'._media']">
         <div className="flex flex-col gap-6 [grid-area:head]">
-          {hasText(status) ? (
+          {clinicNote ? (
+            // A clinic's own page names the clinic where the general page
+            // has its status line.
+            <p className="flex items-center gap-2 font-ui text-base leading-[1.3] font-semibold text-link">
+              <span aria-hidden="true" className="inline-block size-2.5 shrink-0 rounded-full bg-highlight" />
+              <span>From your care team at {clinicNote.name}</span>
+            </p>
+          ) : hasText(status) ? (
             <p
               className="flex items-center gap-2 font-ui text-base leading-[1.3] font-semibold text-link"
               data-sanity={dataAttribute?.("status")}
@@ -83,6 +94,7 @@ export default function HomeHero({
           </h1>
         </div>
         <div className="flex flex-col gap-12 [grid-area:text]">
+          {clinicNote ? <ClinicHeroNote {...clinicNote} /> : null}
           {body?.length ? (
             <div
               className="grid max-w-[40ch] gap-4 text-lead text-muted-foreground"

@@ -6,6 +6,7 @@ import { SETTINGS_QUERY } from "@/sanity/queries/settings";
 import { BLOG_POST_SETTINGS_QUERY } from "@/sanity/queries/blog-post-settings";
 import { FOOTER_QUERY } from "@/sanity/queries/footer";
 import { HOME_PAGE_QUERY } from "@/sanity/queries/home-page";
+import { CLINIC_PAGE_QUERY } from "@/sanity/queries/clinic";
 import {
   PUBLISHED_POST_QUERY,
   POST_QUERY,
@@ -15,6 +16,7 @@ import {
 import type {
   BLOG_INDEX_QUERY_RESULT,
   BLOG_POST_SETTINGS_QUERY_RESULT,
+  CLINIC_PAGE_QUERY_RESULT,
   FOOTER_QUERY_RESULT,
   HOME_PAGE_QUERY_RESULT,
   NAVIGATION_QUERY_RESULT,
@@ -57,6 +59,18 @@ export function fetchSanityPageBySlug({
   stega,
 }: { slug: string } & DynamicFetchOptions): Promise<PAGE_QUERY_RESULT> {
   return fetchCached({ query: PAGE_QUERY, params: { slug }, perspective, stega });
+}
+
+/**
+ * A clinic with its own page, and the slug of the general page for clinics
+ * from Clinic settings. Visitors get the published ones, so drafts never show
+ * on a clinic's address; draft mode (Presentation) passes its own perspective.
+ */
+export function fetchClinicPage(
+  code: string,
+  { perspective, stega }: DynamicFetchOptions = { perspective: "published", stega: false },
+): Promise<CLINIC_PAGE_QUERY_RESULT> {
+  return fetchCached({ query: CLINIC_PAGE_QUERY, params: { code }, perspective, stega });
 }
 
 export function fetchHomePage({

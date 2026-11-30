@@ -3,6 +3,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const defineEnableDraftMode = vi.hoisted(() => vi.fn());
 const withConfig = vi.hoisted(() => vi.fn(() => ({ configured: true })));
 const tokenState = vi.hoisted(() => ({ value: undefined as string | undefined }));
+const headerState = vi.hoisted(() => ({
+  isEnabled: false,
+  jar: new Map<string, { value: string } & Record<string, unknown>>(),
+}));
+
+vi.mock("next/headers", () => ({
+  draftMode: async () => ({ isEnabled: headerState.isEnabled }),
+  cookies: async () => ({
+    get: (name: string) => headerState.jar.get(name),
+    set: (cookie: { name: string; value: string }) => headerState.jar.set(cookie.name, cookie),
+  }),
+}));
 
 vi.mock("next-sanity/draft-mode", () => ({ defineEnableDraftMode }));
 vi.mock("@/sanity/lib/client", () => ({ client: { withConfig } }));
@@ -22,6 +34,9 @@ describe("draft mode enable route", () => {
     defineEnableDraftMode.mockReset();
     withConfig.mockClear();
     tokenState.value = undefined;
+    headerState.isEnabled = false;
+    headerState.jar.clear();
+    vi.unstubAllEnvs();
   });
 
   it("returns a clear configuration error when the Sanity read token is missing", async () => {
@@ -77,5 +92,44 @@ describe("draft mode enable route", () => {
     );
     expect(forwarded.headers.get("sec-fetch-dest")).toBeNull();
     expect(forwarded.headers.get("sec-fetch-site")).toBe("cross-site");
+  });
+
+  it("signs the draft-mode cookie once draft mode is on, so the proxy can recognise it", async () => {
+    vi.stubEnv("SANITY_API_READ_TOKEN", "read-token");
+    tokenState.value = "read-token";
+    defineEnableDraftMode.mockReturnValue({
+      GET: () => {
+        headerState.isEnabled = true;
+        headerState.jar.set("__prerender_bypass", { value: "preview-id" });
+        // next-sanity ends with redirect(), which Next throws.
+        throw new Error("NEXT_REDIRECT");
+      },
+    });
+
+    const { GET } = await loadRoute();
+    await expect(
+      GET(new Request("https://example.com/api/draft-mode/enable?sanity-preview-secret=abc")),
+    ).rejects.toThrow("NEXT_REDIRECT");
+
+    const { signDraftModeCookie } = await import("@/lib/draft-mode-signature");
+    expect(headerState.jar.get("setebaid-draft-mode")).toMatchObject({
+      value: await signDraftModeCookie("preview-id", "read-token"),
+      httpOnly: true,
+      path: "/",
+    });
+  });
+
+  it("signs nothing when the secret is rejected", async () => {
+    vi.stubEnv("SANITY_API_READ_TOKEN", "read-token");
+    tokenState.value = "read-token";
+    defineEnableDraftMode.mockReturnValue({
+      GET: () => new Response("Invalid secret", { status: 401 }),
+    });
+
+    const { GET } = await loadRoute();
+    const response = await GET(new Request("https://example.com/api/draft-mode/enable"));
+
+    expect(response.status).toBe(401);
+    expect(headerState.jar.has("setebaid-draft-mode")).toBe(false);
   });
 });

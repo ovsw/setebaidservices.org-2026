@@ -7,7 +7,7 @@ import {
   useEditState,
 } from "sanity";
 import { useRouter } from "sanity/router";
-import { getDocumentSlug, getPresentationPath } from "./routes";
+import { getDocumentPresentationPath } from "./routes";
 
 export const openInPresentationAction: DocumentFieldAction = {
   name: "open-in-presentation",
@@ -18,9 +18,10 @@ export const openInPresentationAction: DocumentFieldAction = {
   }: DocumentFieldActionProps) => {
     const document = useEditState(getPublishedId(documentId), documentType);
     const router = useRouter();
-    const previewPath = getPresentationPath(
+    const previewPath = getDocumentPresentationPath(
       documentType,
-      getDocumentSlug(document?.draft, document?.published),
+      document?.draft,
+      document?.published,
     );
 
     const handleOpen = useCallback(() => {

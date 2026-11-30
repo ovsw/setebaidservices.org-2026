@@ -72,6 +72,10 @@ A redirect with a Source name, from a printed `/go/` address. It adds the UTM ta
 
 The name of the card or page that brought a visitor, for example `chop-nurses`. It travels as `utm_source`.
 
+**Clinic**
+
+A doctor's office or clinic that hands out Camp Setebaid labels. In Sanity it is a `clinic` document (Studio "Clinics", "Clinics list"), not a redirect. Its label prints the QR code for `/go/<code>`, and its Source is the code. A clinic with its own page shows the general page's content under its name and message at that address; a clinic without one sends families to the **general page for clinics** (the catch-all clinic page: `/go/doctor` unless "Clinic settings" names another page). Either way a visit counts as a QR scan from the clinic. The office downloads a clinic's QR code and label sheet (six labels a page) from the clinic in the Studio; the label wording is set once for all clinics in "Clinic settings". The first list comes from the clinic spreadsheet (`docs/clinics/`).
+
 **Form entry**
 
 What a visitor sends through one of the Website's forms: an "Ask about camp" request, a memorial card entry or a parent's guide request. Every entry travels the same two paths and is kept for three years. Each form keeps its entries in its own Neon table and posts to its own Formspark form.

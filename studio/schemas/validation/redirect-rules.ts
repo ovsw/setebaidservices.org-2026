@@ -26,6 +26,8 @@ type LiveRoute = {
 };
 
 type RedirectValidationData = {
+  /** The codes of the clinics, which own /go/<code> and the Source <code>. */
+  clinicCodes?: string[];
   liveRoutes: LiveRoute[];
   redirects: RedirectRecord[];
 };
@@ -109,14 +111,13 @@ export function topologyError(redirects: RedirectRecord[]) {
 }
 
 export function getRedirectValidationIssues({
+  clinicCodes = [],
   current,
   liveRoutes,
   redirects,
 }: {
   current: RedirectRecord;
-  liveRoutes: LiveRoute[];
-  redirects: RedirectRecord[];
-}) {
+} & RedirectValidationData) {
   const sourceValue = readRedirectPath(current.source);
   const destinationValue = readRedirectPath(current.destination);
   const source = normalizeRedirectPath(sourceValue);
@@ -154,6 +155,11 @@ export function getRedirectValidationIssues({
   );
   if (source && livePath) {
     errors.source = `This source is already used by a ${livePath.type ?? "published document"}`;
+  }
+
+  const clinicCode = source?.match(/^\/go\/([^/]+)$/)?.[1];
+  if (clinicCode && clinicCodes.includes(clinicCode) && !errors.source) {
+    errors.source = "A clinic already uses this address (Clinics in the Studio)";
   }
 
   if (active(current)) {
@@ -210,6 +216,8 @@ export function getRedirectValidationIssues({
       errors.utmSource = "The Website already uses this name for visits without a card";
     } else if (redirects.some((redirect) => redirect.utmSource === utmSource)) {
       errors.utmSource = "Another redirect already uses this source name";
+    } else if (clinicCodes.includes(utmSource)) {
+      errors.utmSource = "A clinic already uses this source name as its code";
     }
     if (!utmCampaign) errors.utmCampaign = "A QR redirect needs a campaign tag";
     if (source && !source.startsWith("/go/") && !errors.source) {
@@ -277,6 +285,7 @@ async function requestValidationData(context: ValidationContext) {
         permanent,
         utmSource
       },
+      "clinicCodes": *[_type == "clinic" && defined(code.current)].code.current,
       "liveRoutes": *[
         _type in ["page", "post", "category", "homePage", "blogIndex"] &&
         !(_id in path("drafts.**")) &&
@@ -290,6 +299,7 @@ async function requestValidationData(context: ValidationContext) {
     }`,
     { currentIds: documentIds(context.document?._id) },
   )) as {
+    clinicCodes: string[];
     liveRoutes: Array<{ _id: string; _type: string; slug?: string }>;
     redirects: RedirectRecord[];
   };
@@ -301,6 +311,7 @@ async function requestValidationData(context: ValidationContext) {
   }));
 
   return {
+    clinicCodes: data.clinicCodes,
     redirects: data.redirects.map((redirect) => ({
       ...redirect,
       destination: resolveDestinationPath(redirect, liveRoutes),
