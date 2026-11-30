@@ -121,6 +121,36 @@ settings".
 - To take a person off the page, remove the reference from the section's
   `members` list. Do not change the person's document for that.
 
+## Clinics
+
+- A clinic (`clinic`, Studio "Clinics",
+  https://setebaid.sanity.studio/structure/clinics) is a doctor's office that
+  hands out Camp Setebaid labels. It has `name`, `code` (its address is
+  setebaidservices.org/go/<code>; made from the name), `hasOwnPage` ("This
+  clinic has its own page", off by default) and `message` (the message on
+  its own page, needed only when `hasOwnPage` is on). Clinic names are
+  public; never put patient or staff details in a clinic.
+- When the office sends the filled clinic spreadsheet (template and their
+  note in `docs/clinics/`), run from the repository root
+  `pnpm clinics:import <file.csv>`. It is a dry run: send the office each
+  error with its line, and let them fix the sheet. When it is clean, run
+  `pnpm clinics:import <file.csv> --apply`. It writes drafts only, matched by
+  clinic name, so running it again changes nothing. Then run
+  `pnpm page:check clinic-<code>` for each id it prints.
+- Publishing a clinic makes its address work. Publish only when the client
+  or Ovi asks; do not publish the imported drafts on your own.
+- Never change the `code` of a published clinic: its printed labels keep the
+  old address. Changing the name, the message or "This clinic has its own
+  page" is safe at any time; the QR code stays the same.
+- The QR code and the label sheet are on the clinic itself: open the clinic
+  in Clinics, and under "Short code for its address" are its QR code and the
+  buttons "Download QR code (PNG)" and "Download label sheet (PDF)" (one page,
+  six labels; print at 100%, "Actual size"). Send the client the link to the
+  clinic and tell them to press the button they need.
+- A clinic without its own page sends families to `/go/doctor`, the
+  catch-all clinic page. Changing that page changes every clinic page, so
+  any change to it goes to Ovi.
+
 ## Pages and sections
 
 - A page's path is `/` plus its `slug.current`. A slug can have a slash, for
@@ -202,14 +232,7 @@ Section library:
 - **Redirects** (`redirect`): the QR codes on printed event labels go through
   the `/go/...` addresses and redirects. One wrong change breaks a printed
   code. Any change to a redirect, or to the slug of a `/go/` page, goes to
-  Ovi. Clinics (Studio "Clinics") are redirects too. When Setebaid sends the
-  filled clinic spreadsheet (template and office note in `docs/clinics/`):
-  run `pnpm clinics:import <file.csv>` (a dry run), send the office its
-  errors by line, then `pnpm clinics:import <file.csv> --apply`, which writes
-  drafts only, and `pnpm page:check redirect-clinic-<code>` for each. A
-  clinic's address works only once its draft is published: that is Ovi's
-  call. `pnpm clinics:labels` then writes the print sheet into `labels/`
-  (`--drafts` to proof unpublished ones, `--csv <file.csv>` before import).
+  Ovi. A clinic's address is a `/go/` address too (see Clinics).
 - **FAQ topics** (`faqCategory`): the structure the questions hang on. Ask
   Ovi.
 - **Legal pages** (`/privacy-policy`, `/terms-of-use`, `/cookie-policy`,

@@ -74,7 +74,7 @@ The name of the card or page that brought a visitor, for example `chop-nurses`. 
 
 **Clinic**
 
-A doctor's office or clinic that hands out Camp Setebaid labels. In Sanity it is a QR redirect with a clinic name: its address is `/go/<code>`, its Source is the code, and it lands on the clinic's own page or the generic clinic page (`/go/doctor`). It may carry a message that families see after scanning its label. Clinics come from the clinic spreadsheet (`docs/clinics/`).
+A doctor's office or clinic that hands out Camp Setebaid labels. In Sanity it is a `clinic` document (Studio "Clinics"), not a redirect. Its label prints the QR code for `/go/<code>`, and its Source is the code. A clinic with its own page shows the catch-all clinic page's content under its name and message at that address; a clinic without one sends families to the **catch-all clinic page** (`/go/doctor`, set in `shared/clinics.ts`). Either way a visit counts as a QR scan from the clinic. The office downloads a clinic's QR code and label sheet (six labels a page) from the clinic in the Studio. The first list comes from the clinic spreadsheet (`docs/clinics/`).
 
 **Form entry**
 

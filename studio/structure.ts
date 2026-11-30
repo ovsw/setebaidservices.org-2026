@@ -167,6 +167,7 @@ export const structure: StructureResolver = (S) =>
       // A clinic hands out labels whose QR code opens /go/<code>; its
       // document offers the QR code and the label sheet for download.
       S.listItem()
+        .id("clinics")
         .title("Clinics")
         .icon(Stethoscope)
         .child(
