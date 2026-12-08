@@ -1,4 +1,5 @@
 import { stegaClean, type PortableTextBlock } from "next-sanity";
+import { normalizeOfficeHours, type OfficeHours } from "@/lib/office-hours";
 import { urlFor } from "@/sanity/lib/image";
 
 export type FooterLinkModel = {
@@ -59,6 +60,8 @@ export type FooterModel = {
   copyrightOwner: string;
   /** Rich text from `charityNotice`, else the deprecated plain-text field. */
   charityStatement: PortableTextBlock[] | string | null;
+  /** From Global Settings; null when none are set, and the footer shows no sign. */
+  officeHours: OfficeHours | null;
 };
 
 type RawDestination = { href?: string | null; openInNewTab?: boolean | null };
@@ -109,6 +112,8 @@ export type RawFooter = {
     _type: string;
     children?: Array<{ text?: string | null }> | null;
   }> | null;
+  /** Global Settings' office hours, checked by `normalizeOfficeHours`. */
+  officeHours?: unknown;
 } | null;
 
 function text(value: string | null | undefined): string | null {
@@ -260,5 +265,8 @@ export function createFooterModel(
     charityStatement: hasBlockText(raw.charityNotice)
       ? (raw.charityNotice as PortableTextBlock[])
       : text(raw.charityStatement),
+    // Draft preview hides stega characters inside strings; clean them off
+    // before the times and days are parsed.
+    officeHours: normalizeOfficeHours(stegaClean(raw.officeHours ?? null)),
   };
 }

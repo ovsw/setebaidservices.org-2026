@@ -1,5 +1,17 @@
-import { Contact, Globe2, ImageIcon, Settings } from "lucide-react";
-import { defineArrayMember, defineField, defineType } from "sanity";
+import {
+  CalendarOff,
+  Clock,
+  Contact,
+  Globe2,
+  ImageIcon,
+  Settings,
+} from "lucide-react";
+import {
+  defineArrayMember,
+  defineField,
+  defineType,
+  type StringRule,
+} from "sanity";
 
 const socialLink = defineType({
   name: "socialLink",
@@ -42,6 +54,137 @@ const contactDetails = defineType({
       validation: (rule) => rule.max(4),
     }),
   ],
+});
+
+const WEEKDAYS = [
+  { title: "Monday", value: "mon" },
+  { title: "Tuesday", value: "tue" },
+  { title: "Wednesday", value: "wed" },
+  { title: "Thursday", value: "thu" },
+  { title: "Friday", value: "fri" },
+  { title: "Saturday", value: "sat" },
+  { title: "Sunday", value: "sun" },
+];
+
+const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
+const CLOCK_MESSAGE = "Use 24-hour time, for example 10:00 or 15:00";
+
+function clockRules(rule: StringRule) {
+  return [rule.required(), rule.regex(CLOCK).error(CLOCK_MESSAGE)];
+}
+
+/** "2026-11-26" as "Nov 26, 2026"; the day string is read as a calendar day. */
+function dayLabel(day: string) {
+  const date = new Date(`${day}T00:00:00Z`);
+  return Number.isNaN(date.getTime())
+    ? day
+    : date.toLocaleDateString("en-US", {
+        timeZone: "UTC",
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+      });
+}
+
+const officeHoursPeriod = defineType({
+  name: "officeHoursPeriod",
+  title: "Opening hours",
+  type: "object",
+  icon: Clock,
+  fields: [
+    defineField({
+      name: "days",
+      title: "Days",
+      type: "array",
+      description: "The days the office keeps these hours.",
+      of: [defineArrayMember({ type: "string" })],
+      options: { list: WEEKDAYS, layout: "grid" },
+      validation: (rule) => rule.required().min(1).unique(),
+    }),
+    defineField({
+      name: "opens",
+      title: "Opens",
+      type: "string",
+      description: "Eastern time, 24-hour clock, for example 10:00.",
+      validation: clockRules,
+    }),
+    defineField({
+      name: "closes",
+      title: "Closes",
+      type: "string",
+      description: "Eastern time, 24-hour clock, for example 15:00 for 3 p.m.",
+      validation: (rule) => [
+        ...clockRules(rule),
+        rule.custom((closes, context) => {
+          const opens = (context.parent as { opens?: string } | undefined)?.opens;
+          if (!closes || !opens || !CLOCK.test(closes) || !CLOCK.test(opens)) return true;
+          return closes > opens ? true : "The closing time must be later than the opening time";
+        }),
+      ],
+    }),
+  ],
+  preview: {
+    select: { days: "days", opens: "opens", closes: "closes" },
+    prepare: ({ days, opens, closes }) => {
+      const chosen = Array.isArray(days) ? days : [];
+      const names = WEEKDAYS.filter((day) => chosen.includes(day.value)).map((day) =>
+        day.title.slice(0, 3),
+      );
+      return {
+        title: names.length ? names.join(", ") : "No days chosen",
+        subtitle: `${opens || "--:--"}–${closes || "--:--"}`,
+      };
+    },
+  },
+});
+
+const officeClosure = defineType({
+  name: "officeClosure",
+  title: "Closed day",
+  type: "object",
+  icon: CalendarOff,
+  fields: [
+    defineField({
+      name: "from",
+      title: "First closed day",
+      type: "date",
+      options: { dateFormat: "MMMM D, YYYY" },
+      validation: (rule) => rule.required(),
+    }),
+    defineField({
+      name: "to",
+      title: "Last closed day",
+      type: "date",
+      description:
+        "Leave empty when the office is closed for a single day. Must not be before the first closed day.",
+      options: { dateFormat: "MMMM D, YYYY" },
+      validation: (rule) =>
+        rule.custom((to, context) => {
+          const from = (context.parent as { from?: string } | undefined)?.from;
+          return !to || !from || to >= from
+            ? true
+            : "The last closed day must not be before the first closed day";
+        }),
+    }),
+    defineField({
+      name: "reason",
+      title: "Reason",
+      type: "string",
+      description:
+        "Optional. Shown on the sign, for example “Thanksgiving”: the sign then reads “Closed today for Thanksgiving”.",
+    }),
+  ],
+  preview: {
+    select: { from: "from", to: "to", reason: "reason" },
+    prepare: ({ from, to, reason }) => {
+      const days = from
+        ? to && to !== from
+          ? `${dayLabel(from)} to ${dayLabel(to)}`
+          : dayLabel(from)
+        : "No date chosen";
+      return reason ? { title: reason, subtitle: days } : { title: days };
+    },
+  },
 });
 
 const settings = defineType({
@@ -98,6 +241,33 @@ const settings = defineType({
       validation: (rule) => rule.unique(),
     }),
     defineField({
+      name: "officeHours",
+      title: "Office hours",
+      type: "object",
+      icon: Clock,
+      group: "contact",
+      description:
+        "Optional. The footer’s “Open now” sign and its hours line are written from these fields. Leave empty to show no sign.",
+      fields: [
+        defineField({
+          name: "weekly",
+          title: "Weekly hours",
+          type: "array",
+          description:
+            "When the office is open in a normal week, in Eastern time. Add a second row for days with different hours.",
+          of: [defineArrayMember({ type: "officeHoursPeriod" })],
+        }),
+        defineField({
+          name: "closedDays",
+          title: "Closed days",
+          type: "array",
+          description:
+            "Holidays and other days the office is closed. On these days the sign says the office is closed.",
+          of: [defineArrayMember({ type: "officeClosure" })],
+        }),
+      ],
+    }),
+    defineField({
       name: "seoDescription",
       title: "Site-wide description",
       type: "text",
@@ -135,6 +305,11 @@ const settings = defineType({
   },
 });
 
-export const settingsSchemaTypes = [socialLink, contactDetails];
+export const settingsSchemaTypes = [
+  socialLink,
+  contactDetails,
+  officeHoursPeriod,
+  officeClosure,
+];
 
 export default settings;
