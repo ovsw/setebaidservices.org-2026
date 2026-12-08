@@ -223,7 +223,9 @@ Every plan and every draft uses these exact words. Do not invent variants.
   programs. "Camp Setebaid" is only the camp for ages 13–17. "Harrisburg
   Diabetic Youth Camp (HDYC)" is the camp for ages 7–13. Every page title
   ends with "| Setebaid Services".
-- **Fund name:** "Dr. David Langdon Medical Staff Training Fund".
+- **Fund name:** "Medical Staff Training Fund". On the Camp Brain form the
+  choice is "Medical Staff Training"; use that exact name when telling donors
+  what to pick.
 - **Buttons (label → target):**
   - "Register" → /register. Only /register links out to Camp Brain for
     registration. One exception: "Log in to Camp Brain" on

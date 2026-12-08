@@ -11,7 +11,11 @@ import Image from "next/image";
 import Link from "next/link";
 import styles from "./story-feature.module.css";
 import { sectionThemeClass } from "./section-theme";
-import { buttonVariantAt, type PageButtonContext } from "./section-parts";
+import {
+  buttonVariantAt,
+  hotspotPosition,
+  type PageButtonContext,
+} from "./section-parts";
 
 type StoryFeatureBlock = Extract<
   NonNullable<NonNullable<PAGE_QUERY_RESULT>["blocks"]>[number],
@@ -250,6 +254,12 @@ export default function StoryFeature({
           >
             <div className={styles.stage}>
               <div className={cn(styles.frame, field.media)}>
+                {/*
+                 * The frame changes shape (4:3 on phones, up to a screen tall
+                 * on desktop), so the source keeps its own aspect (after any
+                 * stored crop) and the frame crops once, around the hotspot.
+                 * A fixed width and height here would crop it twice.
+                 */}
                 <Image
                 alt={stegaClean(image?.alt)?.trim() || ""}
                 blurDataURL={image?.asset?.metadata?.lqip || undefined}
@@ -257,7 +267,8 @@ export default function StoryFeature({
                 fill
                 placeholder={image?.asset?.metadata?.lqip ? "blur" : undefined}
                 sizes="(min-width: 1024px) 60vw, 100vw"
-                src={urlFor(image!).width(1400).height(1600).url()}
+                src={urlFor(image!).width(1600).url()}
+                style={{ objectPosition: hotspotPosition(image!) }}
                 />
               </div>
             </div>
