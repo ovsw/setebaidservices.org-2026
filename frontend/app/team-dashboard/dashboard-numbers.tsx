@@ -168,7 +168,12 @@ export async function DashboardNumbers({ searchParams }: { searchParams: SearchP
           ))}
         </nav>
       )}
-      {!campaigns && <p>The campaigns could not be loaded from the Studio, so none are shown.</p>}
+      {!campaigns && (
+        <p>
+          The campaigns could not be loaded from the Studio. The numbers below are for all
+          campaigns; no campaign filter is applied.
+        </p>
+      )}
 
       {typeof numbers === "string" ? (
         <p role="alert">{numbers}</p>
