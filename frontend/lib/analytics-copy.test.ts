@@ -14,7 +14,7 @@ import {
 } from "@/lib/analytics-copy";
 
 const migrations = path.resolve(__dirname, "../db/migrations");
-const [tagged, untaggedGo, untaggedOther, scans, callTaps, emailTaps] = ANALYTICS_QUERIES;
+const [tagged, untaggedGo, untaggedOther, scans, callTaps, emailTaps, giveClicks] = ANALYTICS_QUERIES;
 
 type Answers = Map<AnalyticsQuery, AnalyticsRow[]>;
 
@@ -100,6 +100,28 @@ describe("copyAnalytics", () => {
     expect((await totals(db)).map((row) => row.count)).toEqual([4]);
   });
 
+  it("copies the give clicks of earlier days one time, and leaves those days' other numbers", async () => {
+    await db.query("insert into daily_totals values ('2026-11-20', 'chop-nurses', '/go/events', 'scans', 4)");
+    await db.query("insert into job_state values ('copy-analytics', '2026-12-08T12:00:00Z')");
+    const give = (count: number) => new Map([[giveClicks, [{ "eventData/appeal": "newsletter", count, visitors: 1 }]]]);
+    const days = { "2026-11-20": give(2), "2026-12-08": give(1) };
+    const { analytics } = fakeAnalytics("2026-11-19T12:00:00Z", days);
+
+    await copyAnalytics(db, analytics, new Date("2026-12-08T20:00:00Z"));
+
+    const expected = [
+      { day: "2026-11-20", source: "chop-nurses", page: "/go/events", metric: "scans", count: 4 },
+      { day: "2026-11-20", source: "newsletter", page: "", metric: "give_clicks", count: 2 },
+      { day: "2026-12-08", source: "newsletter", page: "", metric: "give_clicks", count: 1 },
+    ];
+    expect(await totals(db)).toEqual(expected);
+
+    // A later run does not read the earlier days again.
+    days["2026-11-20"] = give(9);
+    await copyAnalytics(db, analytics, new Date("2026-12-08T21:00:00Z"));
+    expect(await totals(db)).toEqual(expected);
+  });
+
   it("fills every day since analytics started, then replaces numbers on a re-run", async () => {
     const visit = (pageviews: number) => new Map([[untaggedOther, [{ requestPath: "/", pageviews, visitors: 1 }]]]);
     const first = fakeAnalytics("2026-10-08T04:17:48Z", {
@@ -139,14 +161,44 @@ describe("copyAnalytics", () => {
       ["2026-10-09", 2],
       ["2026-10-10", 4],
     ]);
-    const { rows } = await db.query("select job, last_success_at from job_state");
+    const { rows } = await db.query("select job, last_success_at from job_state where job = 'copy-analytics'");
     expect(rows).toEqual([{ job: "copy-analytics", last_success_at: new Date("2026-10-10T16:00:00Z") }]);
+  });
+
+  it("stores give clicks per appeal with no page, and replaces them on a re-run", async () => {
+    const clicks = (count: number) =>
+      new Map([
+        [
+          giveClicks,
+          [
+            { "eventData/appeal": "spring-2027", count, visitors: 1 },
+            { "eventData/appeal": "", count: 1, visitors: 1 },
+          ],
+        ],
+      ]);
+
+    await copyAnalytics(
+      db,
+      fakeAnalytics("2026-10-17T12:00:00Z", { "2026-10-17": clicks(2) }).analytics,
+      new Date("2026-10-17T20:00:00Z"),
+    );
+    await copyAnalytics(
+      db,
+      fakeAnalytics("2026-10-17T12:00:00Z", { "2026-10-17": clicks(3) }).analytics,
+      new Date("2026-10-17T21:00:00Z"),
+    );
+
+    expect(await totals(db)).toEqual([
+      { day: "2026-10-17", source: "spring-2027", page: "", metric: "give_clicks", count: 3 },
+      { day: "2026-10-17", source: "unknown", page: "", metric: "give_clicks", count: 1 },
+    ]);
   });
 
   it("drops a total that is gone from Vercel and keeps form requests", async () => {
     await db.query(
       `insert into daily_totals values
         ('2026-10-17', 'chop-nurses', '/go/events', 'scans', 4),
+        ('2026-10-17', 'spring-2027', '', 'give_clicks', 2),
         ('2026-10-17', 'chop-nurses', '/go/events', 'form_requests', 2)`,
     );
     const { analytics } = fakeAnalytics("2026-10-17T12:00:00Z", {});

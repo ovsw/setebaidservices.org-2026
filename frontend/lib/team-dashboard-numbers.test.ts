@@ -2,19 +2,24 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { PGlite } from "@electric-sql/pglite";
 import { beforeEach, describe, expect, it } from "vitest";
-import { dashboardRange, readDashboardNumbers } from "@/lib/team-dashboard-numbers";
+import {
+  dashboardCampaign,
+  dashboardRange,
+  readDashboardNumbers,
+  sourceCampaigns,
+} from "@/lib/team-dashboard-numbers";
 
 const migrations = path.resolve(__dirname, "../db/migrations");
 
 let entryCount = 0;
 
-async function addEntry(db: PGlite, source: string, receivedAt: string) {
+async function addEntry(db: PGlite, source: string, receivedAt: string, page = "/ask-about-camp") {
   entryCount += 1;
   const id = `00000000-0000-4000-8000-${String(entryCount).padStart(12, "0")}`;
   await db.query(
     `insert into form_entries (submission_id, received_at, source, page, parent_name, phone, email, child_age)
-    values ($1, $2, $3, '/ask-about-camp', 'Pat Parent', '555-0100', 'pat@example.test', '9')`,
-    [id, receivedAt, source],
+    values ($1, $2, $3, $4, 'Pat Parent', '555-0100', 'pat@example.test', '9')`,
+    [id, receivedAt, source, page],
   );
   return id;
 }
@@ -60,11 +65,18 @@ describe("readDashboardNumbers", () => {
     const numbers = await readDashboardNumbers(db, { from: "2026-10-10", to: "2026-10-12" });
 
     expect(numbers.rows).toEqual([
-      { source: "chop-nurses", card: true, visits: 5, scans: 3, callTaps: 1, emailTaps: 0, formRequests: 2 },
-      { source: "go-events", card: false, visits: 0, scans: 0, callTaps: 0, emailTaps: 0, formRequests: 1 },
-      { source: "direct", card: false, visits: 9, scans: 0, callTaps: 0, emailTaps: 2, formRequests: 0 },
+      { source: "chop-nurses", card: true, visits: 5, scans: 3, callTaps: 1, emailTaps: 0, formRequests: 2, giveClicks: 0 },
+      { source: "go-events", card: false, visits: 0, scans: 0, callTaps: 0, emailTaps: 0, formRequests: 1, giveClicks: 0 },
+      { source: "direct", card: false, visits: 9, scans: 0, callTaps: 0, emailTaps: 2, formRequests: 0, giveClicks: 0 },
     ]);
-    expect(numbers.totals).toEqual({ visits: 14, scans: 3, callTaps: 1, emailTaps: 2, formRequests: 3 });
+    expect(numbers.totals).toEqual({
+      visits: 14,
+      scans: 3,
+      callTaps: 1,
+      emailTaps: 2,
+      formRequests: 3,
+      giveClicks: 0,
+    });
   });
 
   it("counts form requests from the entries, not from the daily totals", async () => {
@@ -74,7 +86,7 @@ describe("readDashboardNumbers", () => {
     const numbers = await readDashboardNumbers(db, { from: "2026-10-10", to: "2026-10-10" });
 
     expect(numbers.rows).toEqual([
-      { source: "chop-nurses", card: true, visits: 0, scans: 0, callTaps: 0, emailTaps: 0, formRequests: 1 },
+      { source: "chop-nurses", card: true, visits: 0, scans: 0, callTaps: 0, emailTaps: 0, formRequests: 1, giveClicks: 0 },
     ]);
     expect(numbers.totals.formRequests).toBe(1);
   });
@@ -99,15 +111,106 @@ describe("readDashboardNumbers", () => {
     expect(numbers.lastUpdated).toEqual(new Date("2026-10-10T19:00:00Z"));
   });
 
+  it("reads the Give clicks of an appeal into its row and the totals", async () => {
+    await addTotal(db, "2026-10-10", "fall-appeal", "", "give_clicks", 3);
+    await addTotal(db, "2026-10-11", "fall-appeal", "", "give_clicks", 1);
+    await addTotal(db, "2026-10-11", "fall-appeal", "/give", "visits", 5);
+    await addTotal(db, "2026-10-13", "fall-appeal", "", "give_clicks", 50);
+
+    const numbers = await readDashboardNumbers(db, { from: "2026-10-10", to: "2026-10-12" });
+
+    expect(numbers.rows).toEqual([
+      { source: "fall-appeal", card: true, visits: 5, scans: 0, callTaps: 0, emailTaps: 0, formRequests: 0, giveClicks: 4 },
+    ]);
+    expect(numbers.totals.giveClicks).toBe(4);
+    // A Give click has no page, so it has no row in the page table.
+    expect(numbers.pages).toEqual([
+      { page: "/give", visits: 5, scans: 0, callTaps: 0, emailTaps: 0, formRequests: 0 },
+    ]);
+  });
+
+  it("gives each Source its campaign, and with a campaign counts only its Sources", async () => {
+    const campaigns = sourceCampaigns({
+      redirects: [
+        { utmSource: "chop-nurses", utmCampaign: "fall-events" },
+        { utmSource: "fair-booth", utmCampaign: "fall-events" },
+        { utmSource: "untagged", utmCampaign: null },
+      ],
+      clinicCodes: ["main-street-pediatrics", null],
+    });
+    await addTotal(db, "2026-10-10", "chop-nurses", "/go/events", "visits", 3);
+    await addTotal(db, "2026-10-10", "fair-booth", "/go/events", "scans", 2);
+    await addTotal(db, "2026-10-10", "main-street-pediatrics", "/go/doctor", "visits", 7);
+    await addTotal(db, "2026-10-10", "direct", "/", "visits", 9);
+    await addEntry(db, "chop-nurses", "2026-10-10T15:00:00Z", "/go/events");
+    await addEntry(db, "main-street-pediatrics", "2026-10-10T15:00:00Z", "/go/doctor");
+    await addEntry(db, "direct", "2026-10-10T15:00:00Z");
+
+    const range = { from: "2026-10-10", to: "2026-10-10" };
+    const all = await readDashboardNumbers(db, range, { campaigns });
+    expect(all.rows.map((row) => [row.source, row.campaign])).toEqual([
+      ["main-street-pediatrics", "clinic"],
+      ["chop-nurses", "fall-events"],
+      ["fair-booth", "fall-events"],
+      ["direct", undefined],
+    ]);
+    expect(all.totals.visits).toBe(19);
+
+    const fall = await readDashboardNumbers(db, range, { campaigns, campaign: "fall-events" });
+    expect(fall.rows.map((row) => row.source)).toEqual(["chop-nurses", "fair-booth"]);
+    expect(fall.totals).toEqual({
+      visits: 3,
+      scans: 2,
+      callTaps: 0,
+      emailTaps: 0,
+      formRequests: 1,
+      giveClicks: 0,
+    });
+    expect(fall.pages).toEqual([
+      { page: "/go/events", visits: 3, scans: 2, callTaps: 0, emailTaps: 0, formRequests: 1 },
+    ]);
+  });
+
+  it("counts every Source but direct by page, busiest first, without empty pages", async () => {
+    await addTotal(db, "2026-10-10", "chop-nurses", "/go/events", "visits", 2);
+    await addTotal(db, "2026-10-10", "chop-nurses", "/ask-about-camp", "visits", 4);
+    await addTotal(db, "2026-10-10", "go-events", "/go/events", "visits", 1);
+    await addTotal(db, "2026-10-10", "go-events", "/go/events", "call_taps", 1);
+    await addTotal(db, "2026-10-10", "fall-appeal", "", "give_clicks", 6);
+    await addTotal(db, "2026-10-10", "direct", "/", "visits", 30);
+    await addTotal(db, "2026-10-10", "direct", "/ask-about-camp", "email_taps", 5);
+    await addEntry(db, "chop-nurses", "2026-10-10T15:00:00Z");
+    await addEntry(db, "direct", "2026-10-10T15:00:00Z");
+
+    const numbers = await readDashboardNumbers(db, { from: "2026-10-10", to: "2026-10-10" });
+
+    expect(numbers.pages).toEqual([
+      { page: "/ask-about-camp", visits: 4, scans: 0, callTaps: 0, emailTaps: 0, formRequests: 1 },
+      { page: "/go/events", visits: 3, scans: 0, callTaps: 1, emailTaps: 0, formRequests: 0 },
+    ]);
+  });
+
   it("gives empty numbers for a period without data", async () => {
     const numbers = await readDashboardNumbers(db, { from: "2026-10-10", to: "2026-10-12" });
 
     expect(numbers).toEqual({
       rows: [],
-      totals: { visits: 0, scans: 0, callTaps: 0, emailTaps: 0, formRequests: 0 },
+      totals: { visits: 0, scans: 0, callTaps: 0, emailTaps: 0, formRequests: 0, giveClicks: 0 },
+      pages: [],
       missingEntries: 0,
       lastUpdated: undefined,
     });
+  });
+});
+
+describe("dashboardCampaign", () => {
+  const campaigns = new Map([["chop-nurses", "fall-events"]]);
+
+  it("takes only a campaign that exists, else all campaigns", () => {
+    expect(dashboardCampaign("fall-events", campaigns)).toBe("fall-events");
+    expect(dashboardCampaign("spring", campaigns)).toBeUndefined();
+    expect(dashboardCampaign("Fall Events", campaigns)).toBeUndefined();
+    expect(dashboardCampaign(undefined, campaigns)).toBeUndefined();
   });
 });
 

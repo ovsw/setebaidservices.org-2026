@@ -222,7 +222,8 @@ of any task sends an email.
 Each night at 03:00 (New York time), the Trigger.dev task `copy-analytics`
 copies the production page views and the `qr_scan`, `call_tap` and
 `email_tap` counts from Vercel Web Analytics into Neon, one daily total per
-Source, page and metric. A day is an Eastern (America/New_York) day. The first
+Source, page and metric. It also copies the `give_click` counts, one total per
+appeal: the appeal's code is the Source and the page is empty. A day is an Eastern (America/New_York) day. The first
 run copies every day since Web Analytics was enabled; later runs copy again
 from the day before their last success, and replace those days' numbers.
 

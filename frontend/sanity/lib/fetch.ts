@@ -11,6 +11,7 @@ import { BLOG_POST_SETTINGS_QUERY } from "@/sanity/queries/blog-post-settings";
 import { FOOTER_QUERY } from "@/sanity/queries/footer";
 import { HOME_PAGE_QUERY } from "@/sanity/queries/home-page";
 import { CLINIC_PAGE_QUERY } from "@/sanity/queries/clinic";
+import { DASHBOARD_CAMPAIGNS_QUERY } from "@/sanity/queries/team-dashboard";
 import {
   PUBLISHED_POST_QUERY,
   POST_QUERY,
@@ -21,6 +22,7 @@ import type {
   BLOG_INDEX_QUERY_RESULT,
   BLOG_POST_SETTINGS_QUERY_RESULT,
   CLINIC_PAGE_QUERY_RESULT,
+  DASHBOARD_CAMPAIGNS_QUERY_RESULT,
   FOOTER_QUERY_RESULT,
   HOME_PAGE_QUERY_RESULT,
   NEWSLETTER_QUERY_RESULT,
@@ -84,6 +86,15 @@ export function fetchClinicPage(
   { perspective, stega }: DynamicFetchOptions = { perspective: "published", stega: false },
 ): Promise<CLINIC_PAGE_QUERY_RESULT> {
   return fetchCached({ query: CLINIC_PAGE_QUERY, params: { code }, perspective, stega });
+}
+
+/**
+ * The published redirects and clinics that give the team dashboard's Sources
+ * their campaigns. Never drafts. The cached result stays on the server; the
+ * dashboard reads its session first, so it has no shell to cache publicly.
+ */
+export function fetchDashboardCampaigns(): Promise<DASHBOARD_CAMPAIGNS_QUERY_RESULT> {
+  return fetchCached({ query: DASHBOARD_CAMPAIGNS_QUERY, perspective: "published", stega: false });
 }
 
 export function fetchHomePage({
