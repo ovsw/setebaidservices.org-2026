@@ -7,11 +7,12 @@ export const ANALYTICS_JOB = "copy-analytics";
 /** Setebaid is in Pennsylvania: a day in the daily totals is an Eastern day. */
 export const ANALYTICS_TIME_ZONE = "America/New_York";
 
-type AnalyticsMetric = "visits" | "scans" | "call_taps" | "email_taps";
+type AnalyticsMetric = "visits" | "scans" | "call_taps" | "email_taps" | "give_clicks";
 
 /**
  * One Web Analytics query for one day. The API breaks results down by at
- * most two dimensions, so each query reads one metric by Source and page.
+ * most two dimensions, so each query reads one metric by Source and page,
+ * or give clicks by appeal.
  */
 export type AnalyticsQuery = {
   metric: AnalyticsMetric;
@@ -51,6 +52,13 @@ const event = (metric: AnalyticsMetric, name: string): AnalyticsQuery => ({
   filter: production(`eventName eq '${name}'`),
 });
 
+const GIVE_CLICKS_QUERY: AnalyticsQuery = {
+  metric: "give_clicks",
+  kind: "events",
+  by: ["eventData/appeal"],
+  filter: production("eventName eq 'give_click'"),
+};
+
 /**
  * Page views are split so that the many untagged pages cannot push the few QR
  * landings or untagged `/go` visits into the "Others" row.
@@ -79,6 +87,7 @@ export const ANALYTICS_QUERIES: AnalyticsQuery[] = [
   event("scans", "qr_scan"),
   event("call_taps", "call_tap"),
   event("email_taps", "email_tap"),
+  GIVE_CLICKS_QUERY,
 ];
 
 const OTHERS = "Others";
@@ -99,7 +108,8 @@ function readRow(query: AnalyticsQuery, row: AnalyticsRow) {
     return { source: label(row.utmSource) || untaggedSource(page), page, count: Number(row.pageviews) };
   }
   return {
-    source: label(row["eventData/source"]) || "unknown",
+    // A give click has no Source or page: its appeal stands in for the Source.
+    source: label(row["eventData/source"] ?? row["eventData/appeal"]) || "unknown",
     page: label(row["eventData/page"]),
     count: Number(row.count),
   };
@@ -198,7 +208,12 @@ function dayWindow(day: string) {
  * never doubles a count. Form requests are counted from the entries and are
  * left alone.
  */
-async function replaceDailyTotals(db: Database, days: string[], totals: DailyTotal[]) {
+async function replaceDailyTotals(
+  db: Database,
+  days: string[],
+  totals: DailyTotal[],
+  queries = ANALYTICS_QUERIES,
+) {
   await db.query(
     `with fresh as (
       select * from unnest($1::date[], $2::text[], $3::text[], $4::text[], $5::integer[])
@@ -222,10 +237,26 @@ async function replaceDailyTotals(db: Database, days: string[], totals: DailyTot
       totals.map((total) => total.metric),
       totals.map((total) => total.count),
       days,
-      [...new Set(ANALYTICS_QUERIES.map((query) => query.metric))],
+      [...new Set(queries.map((query) => query.metric))],
     ],
   );
 }
+
+/** The daily totals of the given days, read from Web Analytics one day at a time. */
+async function readDailyTotals(analytics: WebAnalytics, days: string[], queries = ANALYTICS_QUERIES) {
+  const totals: DailyTotal[] = [];
+  for (const day of days) {
+    const window = dayWindow(day);
+    const results = await Promise.all(
+      queries.map(async (query) => ({ query, rows: await analytics.rows(query, window) })),
+    );
+    totals.push(...toDailyTotals(day, results));
+  }
+  return totals;
+}
+
+/** The job-state name of the one-time copy of the give clicks from before #201. */
+const GIVE_CLICKS_BACKFILL = "backfill-give-clicks";
 
 /**
  * Copy the daily totals from Web Analytics into Neon. The first run copies
@@ -239,16 +270,21 @@ export async function copyAnalytics(db: Database, analytics: WebAnalytics, now =
   let day = last ? addDays(analyticsDay(last), -1) : analyticsDay(await analytics.startedAt());
   for (; day <= today; day = addDays(day, 1)) days.push(day);
 
-  const totals: DailyTotal[] = [];
-  for (const day of days) {
-    const window = dayWindow(day);
-    const results = await Promise.all(
-      ANALYTICS_QUERIES.map(async (query) => ({ query, rows: await analytics.rows(query, window) })),
-    );
-    totals.push(...toDailyTotals(day, results));
-  }
-
+  const totals = await readDailyTotals(analytics, days);
   await replaceDailyTotals(db, days, totals);
+
+  // Give clicks were recorded for weeks before the copy read them. One time,
+  // copy them for the earlier days too; those days' other numbers stay.
+  if (last && !(await lastSuccessAt(db, GIVE_CLICKS_BACKFILL))) {
+    const earlier: string[] = [];
+    for (day = analyticsDay(await analytics.startedAt()); day < days[0]; day = addDays(day, 1)) {
+      earlier.push(day);
+    }
+    const queries = [GIVE_CLICKS_QUERY];
+    await replaceDailyTotals(db, earlier, await readDailyTotals(analytics, earlier, queries), queries);
+  }
+  await recordJobSuccess(db, GIVE_CLICKS_BACKFILL, now);
+
   await recordJobSuccess(db, ANALYTICS_JOB, now);
   return { days: days.length, totals: totals.length };
 }

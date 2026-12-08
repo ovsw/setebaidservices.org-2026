@@ -20638,6 +20638,17 @@ export type SEO_SETTINGS_QUERY_RESULT = {
   } | null;
 } | null;
 
+// Source: ../frontend/sanity/queries/team-dashboard.ts
+// Variable: DASHBOARD_CAMPAIGNS_QUERY
+// Query: {  "redirects": *[    _type == "redirect" &&    !(_id in path("drafts.**")) &&    defined(utmSource) &&    defined(utmCampaign)  ]{ utmSource, utmCampaign },  "clinicCodes": *[    _type == "clinic" &&    !(_id in path("drafts.**")) &&    defined(code.current)  ].code.current}
+export type DASHBOARD_CAMPAIGNS_QUERY_RESULT = {
+  redirects: Array<{
+    utmSource: string | null;
+    utmCampaign: string | null;
+  }>;
+  clinicCodes: Array<string | null>;
+};
+
 // Query TypeMap
 declare global {
   interface SanityQueries {
@@ -20677,6 +20688,7 @@ declare global {
     '\n  *[\n    _type == "redirect" &&\n    !(_id in path("drafts.**")) &&\n    status == "active" &&\n    defined(source.current) &&\n    (defined(destinationReference._ref) || defined(destination.current))\n  ] | order(source.current asc) {\n    _id,\n    status,\n    source,\n    "destination": select(\n      defined(destinationReference._ref) => select(\n  destinationReference->_id == "homePage" || destinationReference->_type == "homePage" => "/",\n  destinationReference->_id == "blogIndex" || destinationReference->_type == "blogIndex" => "/stories",\n  destinationReference->_type == "post" && defined(destinationReference->slug.current) => "/stories/" + array::join(string::split(destinationReference->slug.current, "/")[@ != ""], "/"),\n  destinationReference->_type == "newsletter" && defined(destinationReference->slug.current) => "/newsletter/" + array::join(string::split(destinationReference->slug.current, "/")[@ != ""], "/"),\n  destinationReference->_type == "category" && defined(destinationReference->slug.current) => "/stories/category/" + array::join(string::split(destinationReference->slug.current, "/")[@ != ""], "/"),\n  destinationReference->_type == "page" && defined(destinationReference->slug.current) => "/" + array::join(string::split(destinationReference->slug.current, "/")[@ != ""], "/")\n),\n      destination.current\n    ),\n    permanent,\n    utmSource,\n    utmMedium,\n    utmCampaign\n  }\n': REDIRECTS_QUERY_RESULT;
     '\n  *[_type == "settings" && _id == "settings"][0]{\n    _id,\n    _type,\n    siteName,\n    logo{\n      light{\n        \n  ...,\n  asset->{\n    _id,\n    url,\n    mimeType,\n    metadata {\n      lqip,\n      dimensions {\n        width,\n        height\n      }\n    }\n  }\n\n      },\n      dark{\n        \n  ...,\n  asset->{\n    _id,\n    url,\n    mimeType,\n    metadata {\n      lqip,\n      dimensions {\n        width,\n        height\n      }\n    }\n  }\n\n      }\n    },\n    contact{\n      email,\n      phone,\n      addressLines\n    },\n    socialLinks[]{\n      _key,\n      label,\n      url\n    }\n  }\n': SETTINGS_QUERY_RESULT;
     '\n  *[_type == "settings" && _id == "settings"][0]{\n    seoDescription,\n    seoImage{\n      \n  ...,\n  asset->{\n    _id,\n    url,\n    mimeType,\n    metadata {\n      lqip,\n      dimensions {\n        width,\n        height\n      }\n    }\n  }\n\n    }\n  }\n': SEO_SETTINGS_QUERY_RESULT;
+    '{\n  "redirects": *[\n    _type == "redirect" &&\n    !(_id in path("drafts.**")) &&\n    defined(utmSource) &&\n    defined(utmCampaign)\n  ]{ utmSource, utmCampaign },\n  "clinicCodes": *[\n    _type == "clinic" &&\n    !(_id in path("drafts.**")) &&\n    defined(code.current)\n  ].code.current\n}': DASHBOARD_CAMPAIGNS_QUERY_RESULT;
   }
 }
 // Lets @sanity/client releases that predate the global registry read it too

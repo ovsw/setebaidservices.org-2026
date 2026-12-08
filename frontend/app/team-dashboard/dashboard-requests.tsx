@@ -29,10 +29,10 @@ const dayFormat = new Intl.DateTimeFormat("en-US", {
   timeZone: ANALYTICS_TIME_ZONE,
 });
 
-/** The same period as the counts, with or without the closed requests. */
+/** The same period and campaign as the counts, with or without the closed requests. */
 function toggleHref(searchParams: SearchParams, openOnly: boolean) {
   const params = new URLSearchParams();
-  for (const key of ["range", "from", "to"]) {
+  for (const key of ["range", "from", "to", "campaign"]) {
     const value = first(searchParams[key]);
     if (value) params.set(key, value);
   }
