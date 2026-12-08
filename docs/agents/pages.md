@@ -113,13 +113,16 @@ it with the template's current version; edit the template, not this part.
   below the plan link: `<div><strong>Page:</strong> <a href="<link>">Open
   the page</a></div>`. The link is the hosted Studio's Presentation view,
   never the website directly and never a localhost URL:
-  - From `/page-draft` handover (Internal Review): the draft,
+  - At every stage, the same link:
     `https://setebaid.sanity.studio/presentation?preview=<URL-encoded page path>`.
-    Studio shows drafts by default. Never write `perspective=drafts`;
-    Studio reads it as a release name and the document panel shows an
-    error.
-  - From Client Review: the published page, the same URL plus
-    `&perspective=published`.
+    Studio shows drafts by default: the newest version of the page, the
+    draft when there is one, otherwise the published page.
+  - Never add `perspective` to the link. `perspective=drafts` is read as
+    a release name and the document panel shows an error.
+    `perspective=published` pins the published page, so a draft the
+    client or Clark writes later never shows: the preview looks like the
+    live page (#183, Ovi, 2026-12-08). Fix any card link that still has
+    it.
   A card in Internal Review or Client Review without this line is not
   handed over: whoever reviews it opens the page from the card (Ovi,
   2026-11-16). Clients need a Sanity login to open it; Ovi sends the
