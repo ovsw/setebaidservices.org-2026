@@ -65,9 +65,6 @@ function PageContent({
   const canonicalPath = isNewsletter
     ? newsletterPath(stegaClean(page.slug)) ?? "/newsletter"
     : `/${page.slug}`;
-  // A newsletter offers its PDF in the opening Inner Hero, or else in the
-  // title header, which it then always shows.
-  const newsletterPdf = isNewsletter ? newsletterPdfLink(page.pdf) : undefined;
   const issueDate = isNewsletter ? formatIssueDate(page.issueDate) : null;
   // The Donate page and the pages under it ask for gifts: there the main
   // action of every button list is marigold.
@@ -83,7 +80,7 @@ function PageContent({
       ? (stegaClean(firstBlock.background) as SectionTheme | null | undefined)
       : undefined;
   const rootDataAttribute = stega
-    ? (path: "description" | "issueDate" | "title") =>
+    ? (path: "description" | "issueDate" | "pdf" | "title") =>
         createDataAttribute({
           baseUrl: process.env.NEXT_PUBLIC_STUDIO_URL || "http://localhost:3333",
           dataset,
@@ -92,6 +89,12 @@ function PageContent({
           projectId,
           type: page._type,
         }).toString()
+    : undefined;
+  // A newsletter offers its PDF in the opening Inner Hero, or else in the
+  // title header, which it then always shows. In Presentation the button
+  // opens the issue's "PDF version" field, where the file is uploaded.
+  const newsletterPdf = isNewsletter
+    ? newsletterPdfLink(page.pdf, rootDataAttribute?.("pdf"))
     : undefined;
 
   return (

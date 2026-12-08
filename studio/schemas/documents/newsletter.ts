@@ -83,7 +83,7 @@ export default defineType({
       type: "file",
       group: "content",
       description:
-        "The printed issue. The page's opening section offers it as a download.",
+        "The printed issue. It becomes the “Download the PDF” button in the page's opening section, after that section's own buttons. Replace the file here to change what the button opens.",
       options: { accept: "application/pdf" },
     }),
     defineField({

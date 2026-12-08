@@ -1,21 +1,24 @@
+import { stegaClean } from "next-sanity";
 import { Button } from "@/components/ui/button";
 
-/** A newsletter issue's PDF, ready to link: the download address and its label. */
-export type NewsletterPdf = { href: string; label: string };
+/**
+ * A newsletter issue's PDF, ready to link: the file's address, its label, and
+ * in Presentation the click-to-edit target for the issue's "PDF version" field.
+ */
+export type NewsletterPdf = { dataSanity?: string; href: string; label: string };
 
 /**
- * The download link for a newsletter's PDF, or undefined when the issue has
- * none. Sanity's `dl` parameter makes the file CDN send it as an attachment
- * under its original name; a `download` attribute would not work across
- * origins.
+ * The link to a newsletter's PDF on Sanity's file CDN, or undefined when the
+ * issue has none. It opens the file itself in a new tab: a forced download
+ * (`?dl=`) saved it silently, so a click looked like it did nothing.
  */
 export function newsletterPdfLink(
-  pdf: { url: string | null; originalFilename: string | null } | null | undefined,
+  pdf: { url: string | null } | null | undefined,
+  dataSanity?: string,
 ): NewsletterPdf | undefined {
-  if (!pdf?.url) return undefined;
-  const url = new URL(pdf.url);
-  url.searchParams.set("dl", pdf.originalFilename?.trim() || "newsletter.pdf");
-  return { href: url.toString(), label: "Download the PDF" };
+  const href = stegaClean(pdf?.url)?.trim();
+  if (!href) return undefined;
+  return { dataSanity, href, label: "Download the PDF" };
 }
 
 export function NewsletterPdfButton({
@@ -29,7 +32,14 @@ export function NewsletterPdfButton({
 }) {
   return (
     <Button asChild lift={false} onDark={onDark} variant={variant}>
-      <a href={pdf.href}>{pdf.label}</a>
+      <a
+        data-sanity={pdf.dataSanity}
+        href={pdf.href}
+        rel="noopener noreferrer"
+        target="_blank"
+      >
+        {pdf.label}
+      </a>
     </Button>
   );
 }
