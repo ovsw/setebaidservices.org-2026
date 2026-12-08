@@ -1,6 +1,8 @@
 import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { renderToString } from "react-dom/server";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { SiteFooter } from "./site-footer";
+import type { OfficeHours } from "@/lib/office-hours";
 import type { FooterModel } from "./model";
 
 const link = (
@@ -57,6 +59,7 @@ const model: FooterModel = {
   copyrightYears: "2024-2026",
   copyrightOwner: "Northline Studio",
   charityStatement: "Registration does not imply endorsement.",
+  officeHours: null,
 };
 
 describe("SiteFooter", () => {
@@ -101,6 +104,62 @@ describe("SiteFooter", () => {
       within(footer).getByRole("link", { name: /10 Main Street/ }),
     ).toHaveAttribute("href", "https://maps.example.com");
     expect(document.querySelector('a[href="#"]')).not.toBeInTheDocument();
+  });
+
+  describe("office hours", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    const hours: OfficeHours = {
+      weekly: [
+        { days: ["mon", "tue", "wed", "thu", "fri"], opens: "10:00", closes: "15:00" },
+      ],
+      closedDays: [],
+    };
+    const withPhone: FooterModel = {
+      ...model,
+      officeHours: hours,
+      contactLinks: [
+        model.contactLinks[0]!,
+        {
+          icon: "phone",
+          link: link("phone", "(555) 010-0100", "tel:+15550100100"),
+        },
+        model.contactLinks[1]!,
+      ],
+    };
+
+    it("shows no sign or hours row without office hours", () => {
+      render(<SiteFooter model={model} />);
+      expect(screen.queryByText(/Eastern time/)).not.toBeInTheDocument();
+      expect(document.querySelector("[data-office-open]")).toBeNull();
+    });
+
+    it("renders the hours but no open/closed claim on the server", () => {
+      const html = renderToString(<SiteFooter model={withPhone} />);
+      expect(html).toContain("Monday to Friday, 10 a.m. to 3 p.m. Eastern time");
+      expect(html).not.toContain("data-office-open");
+    });
+
+    it("adds the hours after the phone row and the sign in the browser", () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      // A Tuesday, 11:30 a.m. Eastern.
+      vi.setSystemTime(new Date("2026-12-08T16:30:00Z"));
+      render(<SiteFooter model={withPhone} />);
+
+      const hoursLine = screen.getByText(
+        "Monday to Friday, 10 a.m. to 3 p.m. Eastern time",
+      );
+      const row = hoursLine.parentElement!;
+      expect(row).toHaveTextContent(/^Office hours: /);
+      expect(row.closest("li")?.previousElementSibling).toHaveTextContent(
+        "(555) 010-0100",
+      );
+      expect(document.querySelector('[data-office-open="true"]')).toHaveTextContent(
+        "Open now · until 3 p.m.",
+      );
+    });
   });
 
   it("maps editable footer copy to its Sanity paths", () => {

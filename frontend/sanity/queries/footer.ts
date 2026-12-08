@@ -50,6 +50,10 @@ export const FOOTER_QUERY = defineQuery(`
     charityStatement,
     charityNotice[]{
       ${simpleRichTextQuery}
+    },
+    "officeHours": *[_type == "settings" && _id == "settings"][0].officeHours{
+      weekly[]{ days, opens, closes },
+      closedDays[]{ from, to, reason }
     }
   }
 `);

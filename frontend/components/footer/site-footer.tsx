@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { Fragment } from "react";
 import {
   PortableText,
   stegaClean,
@@ -6,11 +7,13 @@ import {
 } from "next-sanity";
 import { createCustomLinkMarkRenderer } from "@/components/portable-text/custom-link-mark";
 import { simpleRichTextComponents } from "@/components/simple-rich-text";
-import { Mail, MapPin, Phone } from "lucide-react";
+import { Clock, Mail, MapPin, Phone } from "lucide-react";
+import { officeHoursSummary, type OfficeHours } from "@/lib/office-hours";
 import { siteName } from "@/lib/site-name";
 import { FooterLink } from "./footer-link";
 import { FooterMarkLogos } from "./footer-mark-logos";
 import { FooterIcon, socialIconFor } from "./icons";
+import { OfficeOpenSign } from "./office-open-sign";
 import type {
   FooterColumnModel,
   FooterLinkModel,
@@ -49,6 +52,24 @@ function LinkList({ links }: { links: FooterLinkModel[] }) {
         );
       })}
     </ul>
+  );
+}
+
+/** The office hours row: the live open sign (browser only), then the hours. */
+function OfficeHoursRow({ hours }: { hours: OfficeHours }) {
+  return (
+    <li className="contents">
+      <Clock
+        aria-hidden="true"
+        className="mt-px size-4 text-birch-bark/55"
+        strokeWidth={1.8}
+      />
+      <div className="font-mono text-sm leading-6 tracking-[0.02em] text-birch-bark/75">
+        <span className="sr-only">Office hours: </span>
+        <OfficeOpenSign hours={hours} />
+        <span className="block">{`${officeHoursSummary(hours)} Eastern time`}</span>
+      </div>
+    </li>
   );
 }
 
@@ -100,7 +121,9 @@ export function SiteFooter({
   // affiliation and historic marks, uploaded as one-colour cream artwork so
   // they read on the dark footer without a light box behind them. Live seals
   // keep the colours their service draws.
-  const { siteLogo, markLogos } = model;
+  const { siteLogo, markLogos, officeHours } = model;
+  // The hours row follows the first phone row, or ends the list without one.
+  const phoneRow = model.contactLinks.findIndex(({ icon }) => icon === "phone");
 
   return (
     <footer
@@ -160,10 +183,11 @@ export function SiteFooter({
               </FooterLink>
             </div>
             <ul className="grid grid-cols-[20px_1fr] items-start gap-x-3.5 gap-y-3">
-              {model.contactLinks.map(({ icon, link }) => {
+              {model.contactLinks.map(({ icon, link }, index) => {
                 const ContactIcon = contactIcons[icon];
                 return (
-                <li className="contents" key={link.key}>
+                <Fragment key={link.key}>
+                <li className="contents">
                   <ContactIcon
                     aria-hidden="true"
                     className="mt-px size-4 text-birch-bark/55"
@@ -182,8 +206,15 @@ export function SiteFooter({
                     </span>
                   </FooterLink>
                 </li>
+                {index === phoneRow && officeHours ? (
+                  <OfficeHoursRow hours={officeHours} />
+                ) : null}
+                </Fragment>
                 );
               })}
+              {officeHours && phoneRow === -1 ? (
+                <OfficeHoursRow hours={officeHours} />
+              ) : null}
             </ul>
           </section>
 

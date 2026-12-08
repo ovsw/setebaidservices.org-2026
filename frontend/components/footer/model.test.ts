@@ -137,6 +137,37 @@ describe("createFooterModel", () => {
     ).toBeNull();
   });
 
+  it("passes Global Settings' office hours through normalized", () => {
+    const model = createFooterModel(
+      {
+        ...rawFooter,
+        officeHours: {
+          weekly: [
+            { days: ["fri", "mon", "holiday"], opens: "10:00", closes: "15:00" },
+            { days: ["sat"], opens: "9am", closes: "noon" },
+          ],
+          closedDays: [{ from: "2026-11-26", to: null, reason: " Thanksgiving " }],
+        },
+      },
+      2026,
+    );
+
+    expect(model?.officeHours).toEqual({
+      weekly: [{ days: ["mon", "fri"], opens: "10:00", closes: "15:00" }],
+      closedDays: [{ from: "2026-11-26", reason: "Thanksgiving" }],
+    });
+  });
+
+  it("builds the footer without a sign when office hours are missing or invalid", () => {
+    expect(createFooterModel(rawFooter, 2026)?.officeHours).toBeNull();
+    const invalid = createFooterModel(
+      { ...rawFooter, officeHours: { weekly: [{ days: [], opens: "10:00", closes: "15:00" }] } },
+      2026,
+    );
+    expect(invalid).not.toBeNull();
+    expect(invalid?.officeHours).toBeNull();
+  });
+
   it("returns unavailable when required footer data is missing", () => {
     expect(createFooterModel(null, 2026)).toBeNull();
     expect(
