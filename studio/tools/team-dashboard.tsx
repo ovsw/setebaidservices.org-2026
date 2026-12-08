@@ -38,6 +38,13 @@ function TeamDashboardTool({ tool }: { tool: Tool<TeamDashboardOptions> }) {
     // Open the tab during the click, before any await, so pop-up blockers
     // allow it.
     const tab = window.open("", "_blank");
+    // Signing in takes a few seconds. An empty tab looks broken, so say what
+    // is happening until the dashboard replaces this page.
+    if (tab) {
+      tab.document.title = "Team dashboard";
+      tab.document.body.style.cssText = "font: 18px/1.5 system-ui, sans-serif; margin: 3rem;";
+      tab.document.body.textContent = "Opening the team dashboard. This takes a few seconds…";
+    }
     try {
       const { secret } = await createPreviewSecret(
         client,
