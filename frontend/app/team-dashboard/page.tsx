@@ -15,10 +15,10 @@ export const metadata: Metadata = {
 };
 
 // The Studio tool that signs a person in to this page (studio/tools/team-dashboard.tsx).
-const STUDIO_DASHBOARD_URL = new URL(
-  "/team-dashboard",
-  process.env.NEXT_PUBLIC_STUDIO_URL || "http://localhost:3333",
-).toString();
+// Without the Studio's address the page still says what to do, without a link.
+const STUDIO_DASHBOARD_URL = process.env.NEXT_PUBLIC_STUDIO_URL
+  ? new URL("/team-dashboard", process.env.NEXT_PUBLIC_STUDIO_URL).toString()
+  : undefined;
 
 // The session is read before anything renders, so the page has no prerendered
 // shell. Without a shell, every response is built for one person and sent as
@@ -51,9 +51,11 @@ export default async function TeamDashboardPage({
             to the Studio, then press &ldquo;Open team dashboard&rdquo; there. You stay signed
             in here for one day.
           </p>
-          <Button asChild variant="primary">
-            <a href={STUDIO_DASHBOARD_URL}>Go to the Studio</a>
-          </Button>
+          {STUDIO_DASHBOARD_URL && (
+            <Button asChild variant="primary">
+              <a href={STUDIO_DASHBOARD_URL}>Go to the Studio</a>
+            </Button>
+          )}
         </div>
       )}
     </main>
