@@ -128,6 +128,24 @@ function addDays(day: string, days: number) {
 
 const weekdayOf = (day: string) => BY_UTC_DAY[new Date(`${day}T00:00:00Z`).getUTCDay()];
 
+const MONTH_NAMES = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
+/** "January 4" for "2027-01-04". */
+const dateLabel = (day: string) => `${MONTH_NAMES[Number(day.slice(5, 7)) - 1]} ${Number(day.slice(8, 10))}`;
+
 const closuresOn = (hours: OfficeHours, day: string) =>
   hours.closedDays.filter((closure) => closure.from <= day && day <= (closure.to ?? closure.from));
 
@@ -142,7 +160,7 @@ export function officeStatus(hours: OfficeHours, now: Date): OfficeStatus {
     if (current) return { open: true, label: `Open now · until ${clockLabel(current.closes)}` };
   }
 
-  const reason = todaysRuns.length > 0 ? todaysClosures.find((closure) => closure.reason)?.reason : undefined;
+  const reason = todaysClosures.find((closure) => closure.reason)?.reason;
   const closed = reason ? `Closed today for ${reason}` : "Closed now";
 
   for (let offset = 0; offset <= SEARCH_DAYS; offset++) {
@@ -151,7 +169,15 @@ export function officeStatus(hours: OfficeHours, now: Date): OfficeStatus {
     const weekday = weekdayOf(day);
     const next = runsOn(hours, weekday).find((run) => offset > 0 || run.opens > time);
     if (!next) continue;
-    const when = offset === 0 ? "today" : offset === 1 ? "tomorrow" : WEEKDAY_NAMES[weekday];
+    // A week or more ahead, the weekday alone would read as the coming one.
+    const when =
+      offset === 0
+        ? "today"
+        : offset === 1
+          ? "tomorrow"
+          : offset < 7
+            ? WEEKDAY_NAMES[weekday]
+            : `${WEEKDAY_NAMES[weekday]}, ${dateLabel(day)}`;
     return { open: false, label: `${closed} · opens ${when} at ${clockLabel(next.opens)}` };
   }
   return { open: false, label: closed };

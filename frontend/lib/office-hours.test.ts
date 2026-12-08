@@ -145,25 +145,29 @@ describe("officeStatus", () => {
   it("skips a closure that runs across a weekend and the year end", () => {
     const hours = weekdays([{ from: "2026-12-24", to: "2027-01-01", reason: "the holidays" }]);
     // Wednesday 23 December, after closing: the next opening is Monday 4 January.
-    expect(label(hours, "2026-12-23T21:00:00Z")).toBe("Closed now · opens Monday at 10 a.m.");
+    expect(label(hours, "2026-12-23T21:00:00Z")).toBe("Closed now · opens Monday, January 4 at 10 a.m.");
     // Monday 28 December, inside the closure.
-    expect(label(hours, "2026-12-28T15:00:00Z")).toBe("Closed today for the holidays · opens Monday at 10 a.m.");
+    expect(label(hours, "2026-12-28T15:00:00Z")).toBe(
+      "Closed today for the holidays · opens Monday, January 4 at 10 a.m.",
+    );
     // Friday 1 January 2027, the last day.
     expect(label(hours, "2027-01-01T15:00:00Z")).toBe("Closed today for the holidays · opens Monday at 10 a.m.");
-    // Saturday 26 December has no hours anyway: no reason shown.
-    expect(label(hours, "2026-12-26T15:00:00Z")).toBe("Closed now · opens Monday at 10 a.m.");
+    // Saturday 26 December has no hours anyway, and still names the closure.
+    expect(label(hours, "2026-12-26T15:00:00Z")).toBe(
+      "Closed today for the holidays · opens Monday, January 4 at 10 a.m.",
+    );
     expect(label(hours, "2027-01-04T15:00:00Z")).toBe("Open now · until 3 p.m.");
   });
 
-  it("shows no reason for a closure on a day without hours", () => {
+  it("names a closure on a day without hours", () => {
     const hours = weekdays([{ from: "2026-12-12", reason: "Staff retreat" }]);
-    expect(label(hours, "2026-12-12T15:00:00Z")).toBe("Closed now · opens Monday at 10 a.m.");
+    expect(label(hours, "2026-12-12T15:00:00Z")).toBe("Closed today for Staff retreat · opens Monday at 10 a.m.");
   });
 
   it("looks 14 days ahead and no further", () => {
     // Monday 4 January 2027 at noon; the office reopens Monday 18 January, 14 days on.
     const twoWeeks = weekdays([{ from: "2027-01-04", to: "2027-01-15" }]);
-    expect(label(twoWeeks, "2027-01-04T17:00:00Z")).toBe("Closed now · opens Monday at 10 a.m.");
+    expect(label(twoWeeks, "2027-01-04T17:00:00Z")).toBe("Closed now · opens Monday, January 18 at 10 a.m.");
     // Closed through the 18th: the next opening is 15 days on.
     const longer = weekdays([{ from: "2027-01-04", to: "2027-01-18" }]);
     expect(officeStatus(longer, at("2027-01-04T17:00:00Z"))).toEqual({ open: false, label: "Closed now" });
