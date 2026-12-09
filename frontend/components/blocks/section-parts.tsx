@@ -73,7 +73,10 @@ export type SectionImageSource = {
   asset?: {
     _id?: string | null;
     mimeType?: string | null;
-    metadata?: { lqip?: string | null } | null;
+    metadata?: {
+      lqip?: string | null;
+      dimensions?: { height?: number | null; width?: number | null } | null;
+    } | null;
   } | null;
   crop?: {
     bottom?: number | null;
@@ -90,7 +93,15 @@ export function hasImage(
   return Boolean(image?.asset?._id);
 }
 
-/** The editor's hotspot as a CSS object-position, inside the crop. */
+/**
+ * The editor's hotspot as a CSS object-position, inside the crop.
+ *
+ * With the photo's size known, the hotspot's centre is placed at the centre
+ * of the frame, as far as the photo's edges allow. That needs the frame's size,
+ * so the image must sit inside a size container (SectionImage provides one).
+ * A plain percentage only lines the hotspot up with the same percentage of
+ * the frame, which cuts faces near the top of a tall photo in a square frame.
+ */
 export function hotspotPosition(image: SectionImageSource) {
   if (image.hotspot?.x == null || image.hotspot.y == null) return undefined;
 
@@ -100,12 +111,25 @@ export function hotspotPosition(image: SectionImageSource) {
 
   if (visibleWidth <= 0 || visibleHeight <= 0) return undefined;
 
-  const x = ((image.hotspot.x - (crop?.left ?? 0)) / visibleWidth) * 100;
-  const y = ((image.hotspot.y - (crop?.top ?? 0)) / visibleHeight) * 100;
-  const clamp = (value: number) =>
-    Number(Math.min(100, Math.max(0, value)).toFixed(4));
+  const clamp = (value: number) => Math.min(1, Math.max(0, value));
+  const round = (value: number) => Number(value.toFixed(4));
+  const x = clamp((image.hotspot.x - (crop?.left ?? 0)) / visibleWidth);
+  const y = clamp((image.hotspot.y - (crop?.top ?? 0)) / visibleHeight);
 
-  return `${clamp(x)}% ${clamp(y)}%`;
+  const width = image.asset?.metadata?.dimensions?.width;
+  const height = image.asset?.metadata?.dimensions?.height;
+
+  if (!width || !height) return `${round(x * 100)}% ${round(y * 100)}%`;
+
+  // object-fit: cover scales the photo to the larger of the two fits.
+  const ratio = round((width * visibleWidth) / (height * visibleHeight));
+  const shownWidth = `max(100cqw, 100cqh * ${ratio})`;
+  const shownHeight = `max(100cqh, 100cqw / ${ratio})`;
+
+  return [
+    `clamp(100cqw - ${shownWidth}, 50cqw - ${round(x)} * ${shownWidth}, 0px)`,
+    `clamp(100cqh - ${shownHeight}, 50cqh - ${round(y)} * ${shownHeight}, 0px)`,
+  ].join(" ");
 }
 
 /**
@@ -129,18 +153,21 @@ export function SectionImage({
 }) {
   const lqip = image.asset?.metadata?.lqip || undefined;
   return (
-    <Image
-      alt={stegaClean(image.alt) || ""}
-      blurDataURL={lqip}
-      className={cn("object-cover", className)}
-      draggable={false}
-      fill
-      placeholder={lqip ? "blur" : undefined}
-      priority={priority}
-      sizes={sizes}
-      src={urlFor(image).width(width).url()}
-      style={{ objectPosition: hotspotPosition(image), ...style }}
-    />
+    // The size container lets hotspotPosition measure the frame.
+    <span className="absolute inset-0 block [container-type:size]">
+      <Image
+        alt={stegaClean(image.alt) || ""}
+        blurDataURL={lqip}
+        className={cn("object-cover", className)}
+        draggable={false}
+        fill
+        placeholder={lqip ? "blur" : undefined}
+        priority={priority}
+        sizes={sizes}
+        src={urlFor(image).width(width).url()}
+        style={{ objectPosition: hotspotPosition(image), ...style }}
+      />
+    </span>
   );
 }
 
