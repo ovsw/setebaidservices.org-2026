@@ -2,18 +2,16 @@ import { Button } from "@/components/ui/button";
 import { createCustomLinkMarkRenderer } from "@/components/portable-text/custom-link-mark";
 import { getSafeLinkHref } from "@/lib/safe-href";
 import { cn } from "@/lib/utils";
-import { urlFor } from "@/sanity/lib/image";
 import type { PAGE_QUERY_RESULT } from "@/sanity.types";
 import { PortableText, type PortableTextComponents } from "@portabletext/react";
 import { Check } from "lucide-react";
 import { stegaClean } from "next-sanity";
-import Image from "next/image";
 import Link from "next/link";
 import styles from "./story-feature.module.css";
 import { sectionThemeClass } from "./section-theme";
 import {
   buttonVariantAt,
-  hotspotPosition,
+  SectionImage,
   type PageButtonContext,
 } from "./section-parts";
 
@@ -260,15 +258,10 @@ export default function StoryFeature({
                  * stored crop) and the frame crops once, around the hotspot.
                  * A fixed width and height here would crop it twice.
                  */}
-                <Image
-                alt={stegaClean(image?.alt)?.trim() || ""}
-                blurDataURL={image?.asset?.metadata?.lqip || undefined}
-                className="object-cover"
-                fill
-                placeholder={image?.asset?.metadata?.lqip ? "blur" : undefined}
-                sizes="(min-width: 1024px) 60vw, 100vw"
-                src={urlFor(image!).width(1600).url()}
-                style={{ objectPosition: hotspotPosition(image!) }}
+                <SectionImage
+                  image={image!}
+                  sizes="(min-width: 1024px) 60vw, 100vw"
+                  width={1600}
                 />
               </div>
             </div>

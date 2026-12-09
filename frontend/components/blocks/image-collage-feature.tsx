@@ -1,15 +1,17 @@
 import { Button } from "@/components/ui/button";
 import { getSafeLinkHref } from "@/lib/safe-href";
 import { cn } from "@/lib/utils";
-import { urlFor } from "@/sanity/lib/image";
 import type { HOME_PAGE_QUERY_RESULT, PAGE_QUERY_RESULT } from "@/sanity.types";
 import { PortableText, type PortableTextComponents } from "@portabletext/react";
 import { ArrowRight } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
 import { stegaClean } from "next-sanity";
 import { sectionThemeClass } from "./section-theme";
-import { hotspotPosition, type PageButtonContext } from "./section-parts";
+import {
+  hotspotPosition,
+  SectionImage,
+  type PageButtonContext,
+} from "./section-parts";
 import styles from "./image-collage-feature.module.css";
 
 type PageBlock =
@@ -165,17 +167,10 @@ function ImageCollageCollage({
                   styles.parallax,
                 )}
               >
-                <Image
-                  alt={stegaClean(primaryImage.alt) || ""}
-                  blurDataURL={primaryImage.asset.metadata?.lqip || undefined}
-                  className="object-cover"
-                  fill
-                  placeholder={
-                    primaryImage.asset.metadata?.lqip ? "blur" : undefined
-                  }
+                <SectionImage
+                  image={primaryImage}
                   sizes="(min-width: 1024px) 48vw, 100vw"
-                  src={urlFor(primaryImage).width(1400).url()}
-                  style={{ objectPosition: getHotspotPosition(primaryImage) }}
+                  width={1400}
                 />
               </div>
             </div>
@@ -189,17 +184,10 @@ function ImageCollageCollage({
               )}
               data-sanity={dataAttribute?.("secondaryImage")}
             >
-              <Image
-                alt={stegaClean(secondaryImage.alt) || ""}
-                blurDataURL={secondaryImage.asset.metadata?.lqip || undefined}
-                className="object-cover"
-                fill
-                placeholder={
-                  secondaryImage.asset.metadata?.lqip ? "blur" : undefined
-                }
+              <SectionImage
+                image={secondaryImage}
                 sizes="(min-width: 1024px) 22vw, 46vw"
-                src={urlFor(secondaryImage).width(800).url()}
-                style={{ objectPosition: getHotspotPosition(secondaryImage) }}
+                width={800}
               />
             </div>
           ) : null}
